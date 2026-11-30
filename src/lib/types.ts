@@ -90,7 +90,7 @@ export interface Discovery {
   playedAt?: string;
 }
 
-export type Origin = 'history' | 'now_playing' | 'search';
+export type Origin = 'history' | 'now_playing' | 'search' | 'widget';
 
 /** An artist saved to the Crate. Primary key: artistId (guarantees no duplicates). */
 export interface CrateEntry {

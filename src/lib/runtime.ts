@@ -1,43 +1,71 @@
+import { CloudApi } from '../cloud/api';
+import { CloudSource } from '../cloud/source';
+import { startSyncLoop, type SyncState } from '../cloud/sync';
 import { DemoSource } from '../demo/source';
 import { DEMO_ARTISTS, demoArtistInfo, demoPlays, demoReleases } from '../demo/data';
-import { TokenProvider, isConnected } from '../spotify/auth';
-import { SpotifyClient } from '../spotify/client';
-import { SpotifySource } from '../spotify/source';
 import { addToCrate, setNotes, setReleaseExplored, setStatus } from './crate';
 import { db, type CrateDB } from './db';
-import { getClientId, isDemoMode } from './settings';
+import { getAppKey, getBackendUrl, isDemoMode } from './settings';
 import type { MusicSource } from './source';
 import type { ArtistCache, ArtistInfo, Release } from './types';
 
-export type Mode = 'demo' | 'spotify' | 'disconnected';
+export type Mode = 'demo' | 'cloud' | 'disconnected';
 
 export function currentMode(): Mode {
   if (isDemoMode()) return 'demo';
-  return isConnected() && getClientId() ? 'spotify' : 'disconnected';
+  return getBackendUrl() && getAppKey() ? 'cloud' : 'disconnected';
 }
 
+let cachedApi: CloudApi | null = null;
 let cachedSource: MusicSource | null = null;
 
-/** The active music source, or null when Spotify isn't connected and demo mode is off. */
+/** Client for the cloud backend, or null outside cloud mode. */
+export function getCloudApi(): CloudApi | null {
+  if (currentMode() !== 'cloud') return null;
+  cachedApi ??= new CloudApi(getBackendUrl(), getAppKey());
+  return cachedApi;
+}
+
+/** The active music source, or null when the backend isn't set up and demo mode is off. */
 export function getSource(): MusicSource | null {
   if (cachedSource) return cachedSource;
   const mode = currentMode();
   if (mode === 'demo') cachedSource = new DemoSource();
-  else if (mode === 'spotify') {
-    const tokens = new TokenProvider(getClientId());
-    cachedSource = new SpotifySource(
-      new SpotifyClient({
-        fetch: (...a) => globalThis.fetch(...a),
-        getToken: (force) => tokens.getAccessToken(force),
-        sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-      }),
-    );
-  }
+  else if (mode === 'cloud') cachedSource = new CloudSource(getCloudApi()!);
   return cachedSource;
 }
 
 export function resetSource() {
   cachedSource = null;
+  cachedApi = null;
+}
+
+// ---- background sync of the crate with the backend ----
+type Listener = (s: SyncState, err?: unknown) => void;
+const listeners = new Set<Listener>();
+let syncState: SyncState = 'idle';
+let syncError: unknown;
+let loop: { syncNow: () => Promise<void> } | null = null;
+
+export function startCloudSync() {
+  const api = getCloudApi();
+  if (!api || loop) return;
+  db.syncEnabled = true;
+  loop = startSyncLoop(db, api, (s, err) => {
+    syncState = s;
+    syncError = err;
+    listeners.forEach((l) => l(s, err));
+  });
+}
+
+export function requestSync() {
+  return loop?.syncNow() ?? Promise.resolve();
+}
+
+export function onSyncState(l: Listener) {
+  listeners.add(l);
+  l(syncState, syncError);
+  return () => void listeners.delete(l);
 }
 
 /** Populate the demo database once so every screen has something to show. */

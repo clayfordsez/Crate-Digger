@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { CrateCard } from '../components/CrateCard';
 import { IconPlus, IconSearch } from '../components/icons';
 import { EmptyState, SkeletonRows } from '../components/States';
 import { queryCrate, SORT_LABEL, type SortKey } from '../lib/crate';
 import { db } from '../lib/db';
+import { requestSync } from '../lib/runtime';
 import { STATUS_LABEL, STATUSES, type Status } from '../lib/types';
 
 type Filter = 'active' | Status;
@@ -13,6 +14,8 @@ const FILTERS: Filter[] = ['active', ...STATUSES];
 
 export function Crate() {
   const entries = useLiveQuery(() => db.crate.toArray(), []);
+  // Pick up artists tagged from the widget (or another device) as soon as you look.
+  useEffect(() => void requestSync(), []);
   const [text, setText] = useState('');
   const [filter, setFilter] = useState<Filter>('active');
   const [sort, setSort] = useState<SortKey>('added_desc');

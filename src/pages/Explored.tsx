@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CrateCard } from '../components/CrateCard';
 import { IconSearch } from '../components/icons';
 import { EmptyState, SkeletonRows } from '../components/States';
 import { closedAt, queryCrate } from '../lib/crate';
 import { db } from '../lib/db';
+import { requestSync } from '../lib/runtime';
 import { formatMonth } from '../lib/format';
 import type { CrateEntry, Status } from '../lib/types';
 
@@ -16,6 +17,8 @@ type Filter = 'both' | 'explored' | 'archived' | 'everything';
  */
 export function Explored() {
   const entries = useLiveQuery(() => db.crate.toArray(), []);
+  // Pick up artists tagged from the widget (or another device) as soon as you look.
+  useEffect(() => void requestSync(), []);
   const releasesHeard = useLiveQuery(() => db.releases.filter((r) => r.explored).count(), []);
   const [text, setText] = useState('');
   const [filter, setFilter] = useState<Filter>('both');

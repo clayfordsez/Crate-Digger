@@ -9,7 +9,7 @@ import { useCrateMap, useSaveArtist } from '../components/useCrate';
 import { db } from '../lib/db';
 import { relativeTime } from '../lib/format';
 import { groupPlays, isOffAlbum, mergePlays, type PlayGroup } from '../lib/plays';
-import { currentMode, getSource } from '../lib/runtime';
+import { currentMode, getCloudApi, getSource, requestSync } from '../lib/runtime';
 import type { CrateEntry, Discovery, NowPlaying, Play } from '../lib/types';
 import { AuthRequiredError, friendlyError } from '../spotify/errors';
 
@@ -38,8 +38,25 @@ export function RecentPlays() {
   const [now, setNow] = useState<NowPlaying | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [loadedOnce, setLoadedOnce] = useState(false);
+  const [limit, setLimit] = useState(300);
+  const [olderState, setOlderState] = useState<'idle' | 'loading' | 'done'>('idle');
+  const cloud = getCloudApi();
 
-  const plays = useLiveQuery(() => db.plays.orderBy('playedAt').reverse().limit(300).toArray(), [], undefined);
+  const plays = useLiveQuery(() => db.plays.orderBy('playedAt').reverse().limit(limit).toArray(), [limit], undefined);
+
+  const loadOlder = async () => {
+    if (!cloud || !plays?.length) return;
+    setOlderState('loading');
+    try {
+      const r = await cloud.plays({ before: plays[plays.length - 1].playedAt, limit: 200 });
+      await mergePlays(db, r.plays);
+      setLimit((l) => l + r.plays.length);
+      setOlderState(r.plays.length < 200 ? 'done' : 'idle');
+    } catch (e) {
+      setError(e);
+      setOlderState('idle');
+    }
+  };
 
   const refresh = useCallback(async () => {
     if (!source) return;
@@ -49,6 +66,7 @@ export function RecentPlays() {
       const [recent, np] = await Promise.all([source.getRecentlyPlayed(), source.getNowPlaying().catch(() => null)]);
       await mergePlays(db, recent);
       setNow(np);
+      void requestSync();
     } catch (e) {
       setError(e);
     } finally {
@@ -95,7 +113,7 @@ export function RecentPlays() {
           actions={
             <>
               <Link className="btn btn-primary" to="/settings">
-                Connect Spotify
+                Set up
               </Link>
               <Link className="btn" to="/settings#demo">
                 Try demo mode
@@ -103,7 +121,8 @@ export function RecentPlays() {
             </>
           }
         >
-          Connect your Spotify account to turn your listening history into a discovery feed — or take the demo for a spin.
+          Connect this device to your Crate Digger backend to turn your listening history into a discovery feed — or take
+          the demo for a spin.
         </EmptyState>
       </div>
     );
@@ -175,9 +194,18 @@ export function RecentPlays() {
           ))}
         </ul>
       )}
+      {plays && plays.length > 0 && cloud && olderState !== 'done' && (
+        <button className="btn btn-block" style={{ marginTop: 16 }} onClick={() => void loadOlder()} disabled={olderState === 'loading'}>
+          {olderState === 'loading' ? 'Digging…' : 'Load older plays'}
+        </button>
+      )}
       {plays && plays.length > 0 && (
         <p className="meta" style={{ textAlign: 'center', marginTop: 20 }}>
-          Spotify shares only your last 50 plays; Crate Digger keeps a local log so this list grows over time.
+          {cloud
+            ? olderState === 'done'
+              ? 'That’s the start of your saved history.'
+              : 'Your backend checks Spotify every 15 minutes and keeps every play it sees.'
+            : 'Demo listening history.'}
         </p>
       )}
     </div>

@@ -1,0 +1,68 @@
+# Deploys the backend functions + web app to Zoho Catalyst on every push to main.
+#
+# Repository SECRETS (Settings → Secrets and variables → Actions → Secrets):
+#   CATALYST_TOKEN         from `catalyst token:generate` (see SETUP.md)
+#   APP_KEY                your personal app key (32+ random characters)
+#   SPOTIFY_CLIENT_SECRET  from the Spotify developer dashboard
+# Repository VARIABLES (… → Variables):
+#   CATALYST_PROJECT_ID, CATALYST_ORG_ID, CATALYST_DC (us|eu|in|au|…)
+#   SPOTIFY_CLIENT_ID, PUBLIC_URL (your project's https://… domain), NOSQL_TABLE (default: cratedigger)
+name: Deploy to Catalyst
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: catalyst-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check configuration
+        env:
+          CATALYST_TOKEN: ${{ secrets.CATALYST_TOKEN }}
+          APP_KEY: ${{ secrets.APP_KEY }}
+          PROJECT: ${{ vars.CATALYST_PROJECT_ID }}
+          ORG: ${{ vars.CATALYST_ORG_ID }}
+        run: |
+          missing=""
+          [ -z "$CATALYST_TOKEN" ] && missing="$missing CATALYST_TOKEN(secret)"
+          [ -z "$APP_KEY" ] && missing="$missing APP_KEY(secret)"
+          [ -z "$PROJECT" ] && missing="$missing CATALYST_PROJECT_ID(variable)"
+          [ -z "$ORG" ] && missing="$missing CATALYST_ORG_ID(variable)"
+          if [ -n "$missing" ]; then echo "::error::Missing:$missing — see SETUP.md"; exit 1; fi
+          if [ ${#APP_KEY} -lt 16 ]; then echo "::error::APP_KEY must be at least 16 characters"; exit 1; fi
+      - run: npm ci
+      - run: npm test
+      - name: Assemble Catalyst project
+        run: npm run build:catalyst
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          NOSQL_TABLE: ${{ vars.NOSQL_TABLE || 'cratedigger' }}
+          VITE_APK_URL: https://github.com/${{ github.repository }}/releases/latest
+      - name: Deploy
+        working-directory: catalyst
+        env:
+          CATALYST_TOKEN: ${{ secrets.CATALYST_TOKEN }}
+        run: >
+          npx --yes zcatalyst-cli@1 deploy
+          --project "${{ vars.CATALYST_PROJECT_ID }}"
+          --org "${{ vars.CATALYST_ORG_ID }}"
+          --dc "${{ vars.CATALYST_DC || 'us' }}"
+          --token "$CATALYST_TOKEN"
+          --non-interactive
+      - name: Smoke test
+        if: ${{ vars.PUBLIC_URL != '' }}
+        run: |
+          sleep 10
+          curl -fsS "${{ vars.PUBLIC_URL }}/server/api/health" && echo
+          curl -fsS -o /dev/null -w "web app: HTTP %{http_code}\n" "${{ vars.PUBLIC_URL }}/app/"

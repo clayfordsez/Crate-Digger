@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="charcoal">#FF1C1B19</color>
+    <color name="charcoal_raised">#FF24221F</color>
+    <color name="groove">#FF2E2B27</color>
+    <color name="cream">#FFEFE6D2</color>
+    <color name="cream_dim">#FFC4B9A3</color>
+    <color name="muted">#FF8F8676</color>
+    <color name="amber">#FFDD8F3C</color>
+    <color name="amber_deep">#FFB9612A</color>
+    <color name="ink">#FF1C1308</color>
+</resources>

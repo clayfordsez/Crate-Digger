@@ -7,3 +7,5 @@ coverage
 !.env.example
 *.local
 .DS_Store
+catalyst/
+.dev/

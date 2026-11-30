@@ -1,8 +1,8 @@
 import type { CrateDB } from './db';
 import type { Play } from './types';
 
-/** Recently-played only exposes the last 50 plays, so we keep a local log that grows over time. */
-export const MAX_LOGGED_PLAYS = 3000;
+/** Local cache of plays (the full history lives in the cloud backend). */
+export const MAX_LOGGED_PLAYS = 10000;
 
 export async function mergePlays(db: CrateDB, plays: Play[]): Promise<number> {
   if (!plays.length) return 0;

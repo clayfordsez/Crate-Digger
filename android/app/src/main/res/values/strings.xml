@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Crate Digger</string>
+    <string name="widget_label">Crate Digger · Tag</string>
+    <string name="widget_description">Tap + to save the artist that\'s playing on Spotify.</string>
+    <string name="widget_title">CRATE DIGGER</string>
+    <string name="status_ready">Tap + to save what\'s playing</string>
+    <string name="status_tagging">Digging…</string>
+    <string name="status_not_paired">Open the app to pair</string>
+    <string name="tag_button_desc">Save the playing artist to your crate</string>
+    <string name="plus" translatable="false">+</string>
+    <string name="tagline">Discover now. Dig deeper later.</string>
+    <string name="not_paired">Not paired yet</string>
+    <string name="paired_with">Paired with %1$s</string>
+    <string name="pair_help">Easiest: open Crate Digger in your browser → Settings → Pair widget. Or enter the details below.</string>
+    <string name="widget_help">Then long-press your home screen → Widgets → Crate Digger, and drop it anywhere. Tap + while a song is playing to save the artist; tap the rest of the widget to open your crate.</string>
+    <string name="url_hint">https://your-project.catalystserverless.com</string>
+    <string name="key_hint">App key</string>
+    <string name="save">Pair</string>
+    <string name="open_app">Open Crate Digger</string>
+    <string name="unpair">Unpair</string>
+    <string name="checking">Checking…</string>
+    <string name="err_url">Enter the https:// address of your Crate Digger backend.</string>
+    <string name="err_key">The app key is at least 16 characters.</string>
+    <string name="err_link">That pairing link is invalid or incomplete.</string>
+    <string name="confirm_title">Pair widget?</string>
+    <string name="confirm_message">Send widget taps to %1$s?</string>
+    <string name="confirm_yes">Pair</string>
+</resources>

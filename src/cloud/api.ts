@@ -1,0 +1,110 @@
+import type { Backup } from '../lib/backup';
+import type { ArtistInfo, CrateEntry, NowPlaying, Play, Release, ReleaseProgress } from '../lib/types';
+import { AuthRequiredError, NetworkError, RateLimitError, SpotifyError } from '../spotify/errors';
+
+/** The app key was rejected — the user needs to re-enter it in Settings. */
+export class BadKeyError extends SpotifyError {
+  constructor() {
+    super('The backend rejected your app key. Re-enter it in Settings.', 401);
+    this.name = 'BadKeyError';
+  }
+}
+
+export interface Gap {
+  from: string;
+  to: string;
+  detectedAt: string;
+}
+
+export interface BackendStatus {
+  spotifyConfigured: boolean;
+  connected: boolean;
+  connectedAt?: string;
+  scopes?: string;
+  redirectUri: string;
+  stats: {
+    lastPollAt?: string;
+    lastPollOk?: boolean;
+    lastPollError?: string;
+    lastPlayedAt?: string;
+    totalPlays?: number;
+    gaps?: Gap[];
+  };
+}
+
+export interface TagResult {
+  result: 'added' | 'exists' | 'nothing_playing';
+  message: string;
+  artist?: { id: string; name: string; status: string };
+}
+
+/** Thin client for the Crate Digger backend (Catalyst function at /server/api). */
+export class CloudApi {
+  readonly base: string;
+  private readonly key: string;
+  private readonly fetchFn: typeof fetch;
+
+  constructor(baseUrl: string, key: string, fetchFn: typeof fetch = (...a) => globalThis.fetch(...a)) {
+    this.base = `${baseUrl.replace(/\/+$/, '')}/server/api`;
+    this.key = key;
+    this.fetchFn = fetchFn;
+  }
+
+  private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
+    let res: Response;
+    try {
+      res = await this.fetchFn(`${this.base}${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${this.key}`,
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new NetworkError();
+    }
+    const json = (await res.json().catch(() => ({}))) as { error?: string; code?: string } & T;
+    if (res.ok) return json;
+    if (res.status === 401) throw new BadKeyError();
+    if (json.code === 'spotify_auth_required') throw new AuthRequiredError(json.error);
+    if (res.status === 429) throw new RateLimitError(Number(res.headers.get('Retry-After')) || 30);
+    throw new SpotifyError(json.error || `Backend error ${res.status}`, res.status);
+  }
+
+  status = () => this.req<BackendStatus>('GET', '/status');
+  /** Exercises every storage operation against the real Catalyst NoSQL table. */
+  selfTest = async () => {
+    try {
+      return await this.req<{ ok: boolean; checks: Record<string, string> }>('GET', '/health/deep');
+    } catch (e) {
+      // A failing self-test responds 500 with the per-check details.
+      if (e instanceof SpotifyError && e.status === 500) return { ok: false, checks: { error: e.message } };
+      throw e;
+    }
+  };
+  startAuth = () => this.req<{ url: string; redirectUri: string }>('POST', '/auth/start');
+  disconnect = () => this.req<{ ok: boolean }>('POST', '/auth/disconnect');
+  sync = () => this.req<{ added: number; gap?: boolean }>('POST', '/sync');
+  plays = (opts: { before?: string; limit?: number } = {}) => {
+    const p = new URLSearchParams();
+    if (opts.before) p.set('before', opts.before);
+    if (opts.limit) p.set('limit', String(opts.limit));
+    return this.req<{ plays: Play[]; gaps: Gap[]; total: number }>('GET', `/plays?${p}`);
+  };
+  nowPlaying = async () => (await this.req<{ nowPlaying: NowPlaying | null }>('GET', '/now-playing')).nowPlaying;
+  tag = () => this.req<TagResult>('POST', '/tag');
+  crate = () => this.req<{ crate: CrateEntry[]; releases: ReleaseProgress[] }>('GET', '/crate');
+  putCrate = (e: CrateEntry) =>
+    this.req<{ applied: boolean; entry: CrateEntry }>('PUT', `/crate/${encodeURIComponent(e.artistId)}`, e);
+  deleteCrate = (id: string) => this.req<{ ok: boolean }>('DELETE', `/crate/${encodeURIComponent(id)}`);
+  putRelease = (r: ReleaseProgress) =>
+    this.req<{ applied: boolean; release: ReleaseProgress }>('PUT', `/releases/${encodeURIComponent(r.key)}`, r);
+  importBackup = (b: Backup) => this.req<{ artists: number; releases: number }>('POST', '/import', b);
+  search = async (q: string) =>
+    (await this.req<{ artists: ArtistInfo[] }>('GET', `/search?q=${encodeURIComponent(q)}`)).artists;
+  artist = async (id: string) =>
+    (await this.req<{ artist: ArtistInfo }>('GET', `/artists/${encodeURIComponent(id)}`)).artist;
+  releases = async (id: string) =>
+    (await this.req<{ releases: Release[] }>('GET', `/artists/${encodeURIComponent(id)}/releases`)).releases;
+}

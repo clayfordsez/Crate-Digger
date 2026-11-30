@@ -2,11 +2,22 @@ import Dexie, { type EntityTable } from 'dexie';
 import type { ArtistCache, CrateEntry, Play, ReleaseProgress } from './types';
 import { isDemoMode } from './settings';
 
+/** A local change waiting to be pushed to the cloud backend. */
+export interface OutboxItem {
+  id?: number;
+  op: 'putCrate' | 'deleteCrate' | 'putRelease';
+  key: string;
+  at: number;
+}
+
 export class CrateDB extends Dexie {
   crate!: EntityTable<CrateEntry, 'artistId'>;
   releases!: EntityTable<ReleaseProgress, 'key'>;
   plays!: EntityTable<Play, 'playedAt'>;
   artistCache!: EntityTable<ArtistCache, 'artistId'>;
+  outbox!: EntityTable<OutboxItem, 'id'>;
+  /** When true, crate/release writes are queued in the outbox for the cloud backend. */
+  syncEnabled = false;
 
   constructor(name: string) {
     super(name);
@@ -16,6 +27,7 @@ export class CrateDB extends Dexie {
       plays: 'playedAt',
       artistCache: 'artistId, fetchedAt',
     });
+    this.version(2).stores({ outbox: '++id, op, key' });
   }
 }
 

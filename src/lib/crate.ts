@@ -1,4 +1,4 @@
-import type { CrateDB } from './db';
+import type { CrateDB, OutboxItem } from './db';
 import type {
   ArtistInfo,
   CrateEntry,
@@ -21,6 +21,23 @@ export function spotifyArtistUrl(id: string) {
   return `https://open.spotify.com/artist/${id}`;
 }
 
+/** Queue a change for the cloud backend (no-op unless sync is enabled). Call inside a transaction. */
+async function enqueue(db: CrateDB, op: OutboxItem['op'], key: string) {
+  if (db.syncEnabled) await db.outbox.add({ op, key, at: Date.now() });
+}
+
+/** Read-modify-write a crate entry and queue it for sync, atomically. */
+async function patchEntry(db: CrateDB, artistId: string, patch: (e: CrateEntry) => Partial<CrateEntry>) {
+  await db.transaction('rw', db.crate, db.outbox, async () => {
+    const cur = await db.crate.get(artistId);
+    if (!cur) throw new Error('Artist is not in your crate');
+    const p = patch(cur);
+    if (!Object.keys(p).length) return;
+    await db.crate.put({ ...cur, ...p });
+    await enqueue(db, 'putCrate', artistId);
+  });
+}
+
 /**
  * Add an artist to the Crate. Never creates duplicates: if the artist is already present
  * (in any status, including Archived) the existing entry is returned untouched so the UI
@@ -30,7 +47,7 @@ export function spotifyArtistUrl(id: string) {
  * Spotify library — the app doesn't even request the scopes that would allow that.
  */
 export async function addToCrate(db: CrateDB, input: AddInput, now = new Date()): Promise<AddResult> {
-  return db.transaction('rw', db.crate, async () => {
+  return db.transaction('rw', db.crate, db.outbox, async () => {
     const existing = await db.crate.get(input.artist.id);
     if (existing) return { result: 'exists', entry: existing };
     const ts = now.toISOString();
@@ -49,6 +66,7 @@ export async function addToCrate(db: CrateDB, input: AddInput, now = new Date())
       statusChangedAt: ts,
     };
     await db.crate.add(entry);
+    await enqueue(db, 'putCrate', entry.artistId);
     return { result: 'added', entry };
   });
 }
@@ -58,29 +76,30 @@ export async function setStatus(db: CrateDB, artistId: string, status: Status, n
   const patch: Partial<CrateEntry> = { status, updatedAt: ts, statusChangedAt: ts };
   if (status === 'explored') patch.exploredAt = ts;
   if (status === 'archived') patch.archivedAt = ts;
-  const n = await db.crate.update(artistId, patch);
-  if (!n) throw new Error('Artist is not in your crate');
+  await patchEntry(db, artistId, () => patch);
 }
 
 export async function setNotes(db: CrateDB, artistId: string, notes: string, now = new Date()) {
-  await db.crate.update(artistId, { notes, updatedAt: now.toISOString() });
+  await patchEntry(db, artistId, () => ({ notes, updatedAt: now.toISOString() }));
 }
 
 /** Refresh stored artist metadata (e.g. a better image) without touching user data. */
 export async function refreshArtistMeta(db: CrateDB, artist: ArtistInfo) {
-  const existing = await db.crate.get(artist.id);
-  if (!existing) return;
-  const patch: Partial<CrateEntry> = {};
-  if (artist.imageUrl && artist.imageUrl !== existing.imageUrl) patch.imageUrl = artist.imageUrl;
-  if (artist.name && artist.name !== existing.name) patch.name = artist.name;
-  if (artist.genres?.length) patch.genres = artist.genres;
-  if (Object.keys(patch).length) await db.crate.update(artist.id, patch);
+  if (!(await db.crate.get(artist.id))) return;
+  await patchEntry(db, artist.id, (existing) => {
+    const patch: Partial<CrateEntry> = {};
+    if (artist.imageUrl && artist.imageUrl !== existing.imageUrl) patch.imageUrl = artist.imageUrl;
+    if (artist.name && artist.name !== existing.name) patch.name = artist.name;
+    if (artist.genres?.length && artist.genres.join() !== existing.genres?.join()) patch.genres = artist.genres;
+    return patch;
+  });
 }
 
 export async function removeFromCrate(db: CrateDB, artistId: string) {
-  await db.transaction('rw', db.crate, db.releases, async () => {
+  await db.transaction('rw', db.crate, db.releases, db.outbox, async () => {
     await db.crate.delete(artistId);
     await db.releases.where('artistId').equals(artistId).delete();
+    await enqueue(db, 'deleteCrate', artistId);
   });
 }
 
@@ -97,7 +116,7 @@ async function upsertRelease(
 ) {
   const key = releaseKey(artistId, release.id);
   const ts = now.toISOString();
-  await db.transaction('rw', db.releases, async () => {
+  await db.transaction('rw', db.releases, db.outbox, async () => {
     const existing = await db.releases.get(key);
     const base: ReleaseProgress = existing ?? {
       key,
@@ -112,6 +131,7 @@ async function upsertRelease(
       updatedAt: ts,
     };
     await db.releases.put({ ...base, ...patch, updatedAt: ts });
+    await enqueue(db, 'putRelease', key);
   });
 }
 
