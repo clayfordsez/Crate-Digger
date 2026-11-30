@@ -47,8 +47,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="widget-v0.2.${{ github.run_number }}"
-          cp android/app/build/outputs/apk/release/app-release.apk "crate-digger-widget-$tag.apk"
-          gh release create "$tag" "crate-digger-widget-$tag.apk" \
+          cp android/app/build/outputs/apk/release/app-release.apk "crate-digger-$tag.apk"
+          gh release create "$tag" "crate-digger-$tag.apk" \
             --title "Crate Digger widget 0.2.${{ github.run_number }}" \
             --notes "Download the APK on your Android phone and open it to install (allow installs from your browser when asked)." \
             --latest
