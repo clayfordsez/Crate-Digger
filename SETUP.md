@@ -1,7 +1,7 @@
 # Setting up Crate Digger on Zoho Catalyst
 
-These steps take about 20 minutes. Do them once, in order. Most work from a phone browser;
-**step 3 needs a computer** with Node.js, for a one-time token.
+These steps take about 20 minutes. Do them once, in order. Everything works from a browser;
+step 3 uses a GitHub Codespace, so there's nothing to install.
 
 You'll collect these values along the way:
 
@@ -45,16 +45,32 @@ That one table holds everything: crate, notes, play history and the Spotify logi
 > Why NoSQL rather than Data Store? The Data Store development environment caps tables at
 > 5,000 rows, and play history will exceed that within months.
 
-## 3. Generate a deploy token (computer, one time)
+## 3. Generate a deploy token (one time, no install needed)
 
-```bash
-npx zcatalyst-cli login           # opens a browser to sign in to Zoho
-npx zcatalyst-cli token:generate  # prints a long-lived CLI token
-```
+The token lets GitHub Actions deploy for you. The Catalyst CLI needs Node.js, so run it in a
+**GitHub Codespace**, a terminal in your browser that already has Node:
 
-Copy the token into the GitHub **secret** `CATALYST_TOKEN` (step 5). It doesn't expire until you
-revoke it, and you can revoke it with `npx zcatalyst-cli token:revoke`. If your account is not in the
-US data centre, add `--dc in` (or `eu`, `au`, …) to both commands.
+1. On the repo's GitHub page: **Code → Codespaces → Create codespace on main**.
+2. In the terminal that opens, run:
+
+   ```bash
+   npx zcatalyst-cli login --no-localhost --dc us   # use your DC: us, in, eu, au, …
+   ```
+
+   It prints a link. Open it, sign in to Zoho, approve, and paste the code it shows back into
+   the **terminal**, never anywhere else.
+3. Then run:
+
+   ```bash
+   npx zcatalyst-cli token:generate --dc us
+   ```
+
+   Copy the printed token into the GitHub **secret** `CATALYST_TOKEN` (step 5).
+4. Delete the codespace afterwards (**Code → Codespaces → ⋯ → Delete**). Personal accounts get
+   free monthly Codespaces hours, and this uses a few minutes.
+
+The token doesn't expire until you revoke it (`npx zcatalyst-cli token:revoke`). On a computer with
+Node.js you can run the same two commands locally instead.
 
 ## 4. Configure the Spotify app
 
