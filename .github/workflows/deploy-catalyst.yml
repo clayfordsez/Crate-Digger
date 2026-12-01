@@ -54,18 +54,30 @@ jobs:
         env:
           CATALYST_TOKEN: ${{ secrets.CATALYST_TOKEN }}
         # The CLI can exit 0 even when it skipped a function, so check its output too.
+        # Zoho uploads sometimes time out ("socket hang up"); deploys are upserts, so retry.
         run: |
-          set -o pipefail
-          npx --yes zcatalyst-cli@1 deploy \
-            --project "${{ vars.CATALYST_PROJECT_ID }}" \
-            --org "${{ vars.CATALYST_ORG_ID }}" \
-            --dc "${{ vars.CATALYST_DC || 'us' }}" \
-            --token "$CATALYST_TOKEN" \
-            --non-interactive 2>&1 | tee deploy.log
-          if grep -qE "skipping deploy of target|deploy skipped|Invalid functions" deploy.log; then
-            echo "::error::Catalyst skipped one or more functions; see the lines above."
-            exit 1
-          fi
+          for attempt in 1 2 3; do
+            echo "::group::Deploy attempt $attempt"
+            set +e
+            npx --yes zcatalyst-cli@1 deploy \
+              --project "${{ vars.CATALYST_PROJECT_ID }}" \
+              --org "${{ vars.CATALYST_ORG_ID }}" \
+              --dc "${{ vars.CATALYST_DC || 'us' }}" \
+              --token "$CATALYST_TOKEN" \
+              --non-interactive > deploy.log 2>&1
+            code=$?
+            set -e
+            cat deploy.log
+            echo "::endgroup::"
+            if [ $code -eq 0 ] && ! grep -qE "skipping deploy of target|deploy skipped|Invalid functions" deploy.log; then
+              exit 0
+            fi
+            echo "::warning::Deploy attempt $attempt failed (exit $code)."
+            sleep 20
+          done
+          echo "::error::Catalyst deploy failed after 3 attempts; see the attempt logs above."
+          exit 1
+
       - name: Smoke test
         if: ${{ vars.PUBLIC_URL != '' }}
         run: |
