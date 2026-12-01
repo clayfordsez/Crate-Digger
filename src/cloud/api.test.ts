@@ -11,6 +11,7 @@ describe('CloudApi', () => {
     expect(f).toHaveBeenCalledWith('https://x.example/server/api/crate', expect.objectContaining({
       method: 'GET',
       headers: { 'X-App-Key': 'secret-key' },
+      signal: expect.any(AbortSignal),
     }));
   });
 
@@ -25,5 +26,19 @@ describe('CloudApi', () => {
     expect(other.message).toBe('Spotify down');
     const net = vi.fn(async () => { throw new TypeError('offline'); }) as unknown as typeof fetch;
     await expect(new CloudApi('u', 'k', net).status()).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it('gives up on a request the backend never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const hang = vi.fn((_u: string, init: RequestInit) => new Promise<Response>((_, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      })) as unknown as typeof fetch;
+      const p = new CloudApi('u', 'k', hang).status().catch((e) => e);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await p).toBeInstanceOf(NetworkError);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

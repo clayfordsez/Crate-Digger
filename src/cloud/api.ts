@@ -38,6 +38,8 @@ export interface TagResult {
   artist?: { id: string; name: string; status: string };
 }
 
+const REQUEST_TIMEOUT_MS = 30_000;
+
 /** Thin client for the Crate Digger backend (Catalyst function at /server/api). */
 export class CloudApi {
   readonly base: string;
@@ -52,9 +54,14 @@ export class CloudApi {
 
   private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
     let res: Response;
+    // Without a limit, a request that Catalyst never answers (e.g. a stuck cold start) leaves
+    // the UI spinning forever. Give up after REQUEST_TIMEOUT_MS and surface a NetworkError.
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
     try {
       res = await this.fetchFn(`${this.base}${path}`, {
         method,
+        signal: ctrl.signal,
         headers: {
           'X-App-Key': this.key,
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -63,6 +70,8 @@ export class CloudApi {
       });
     } catch {
       throw new NetworkError();
+    } finally {
+      clearTimeout(timer);
     }
     const json = (await res.json().catch(() => ({}))) as { error?: string; code?: string } & T;
     if (res.ok) return json;
