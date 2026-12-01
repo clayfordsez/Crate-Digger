@@ -11,7 +11,7 @@ import { relativeTime } from '../lib/format';
 import { groupPlays, isOffAlbum, mergePlays, type PlayGroup } from '../lib/plays';
 import { currentMode, getCloudApi, getSource, requestSync } from '../lib/runtime';
 import type { CrateEntry, Discovery, NowPlaying, Play } from '../lib/types';
-import { AuthRequiredError, friendlyError } from '../spotify/errors';
+import { AuthRequiredError, NetworkError, friendlyError } from '../spotify/errors';
 
 const NOW_PLAYING_POLL_MS = 30_000;
 
@@ -58,17 +58,24 @@ export function RecentPlays() {
     }
   };
 
-  const refresh = useCallback(async () => {
+  /**
+   * `manual` is true when the user tapped refresh. Automatic refreshes (on open, on returning to
+   * the app) don't show a "couldn't reach" banner when cached history is already on screen:
+   * a slow backend then just means slightly older data, not an error.
+   */
+  const refresh = useCallback(async (manual = false) => {
     if (!source) return;
     setLoading(true);
-    setError(null);
+    if (manual) setError(null);
     try {
       const [recent, np] = await Promise.all([source.getRecentlyPlayed(), source.getNowPlaying().catch(() => null)]);
       await mergePlays(db, recent);
       setNow(np);
       void requestSync();
+      setError(null);
     } catch (e) {
-      setError(e);
+      const quiet = !manual && e instanceof NetworkError && (await db.plays.count()) > 0;
+      if (!quiet) setError(e);
     } finally {
       setLoading(false);
       setLoadedOnce(true);
@@ -136,7 +143,7 @@ export function RecentPlays() {
         right={
           <button
             className={`icon-btn ${loading ? 'spinning' : ''}`}
-            onClick={() => void refresh()}
+            onClick={() => void refresh(true)}
             disabled={loading}
             aria-label="Refresh listening history"
           >
@@ -149,7 +156,7 @@ export function RecentPlays() {
       {error != null && (
         <ErrorBanner
           message={friendlyError(error)}
-          onRetry={authError ? undefined : () => void refresh()}
+          onRetry={authError ? undefined : () => void refresh(true)}
           action={
             authError ? (
               <Link className="btn btn-sm" to="/settings">

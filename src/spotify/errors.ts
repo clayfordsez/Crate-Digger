@@ -25,8 +25,8 @@ export class RateLimitError extends SpotifyError {
 }
 
 export class NetworkError extends SpotifyError {
-  constructor() {
-    super("Couldn't reach Spotify. Check your connection.", 0);
+  constructor(message = "Couldn't reach Spotify. Check your connection.") {
+    super(message, 0);
     this.name = 'NetworkError';
   }
 }

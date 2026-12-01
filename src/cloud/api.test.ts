@@ -28,15 +28,47 @@ describe('CloudApi', () => {
     await expect(new CloudApi('u', 'k', net).status()).rejects.toBeInstanceOf(NetworkError);
   });
 
-  it('gives up on a request the backend never answers', async () => {
+  const hanging = () => vi.fn((_u: string, init: RequestInit) => new Promise<Response>((_, reject) => {
+    init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+  })) as unknown as ReturnType<typeof vi.fn> & typeof fetch;
+
+  it('retries a slow read once, then gives up', async () => {
     vi.useFakeTimers();
     try {
-      const hang = vi.fn((_u: string, init: RequestInit) => new Promise<Response>((_, reject) => {
-        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
-      })) as unknown as typeof fetch;
+      const hang = hanging();
       const p = new CloudApi('u', 'k', hang).status().catch((e) => e);
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(hang).toHaveBeenCalledTimes(2);
       await vi.advanceTimersByTimeAsync(30_000);
       expect(await p).toBeInstanceOf(NetworkError);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('succeeds when the retry is answered', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const f = vi.fn((u: string, init: RequestInit) =>
+        ++calls === 1 ? hanging()(u, init) : Promise.resolve(new Response('{"connected":true}', { status: 200 })),
+      ) as unknown as typeof fetch;
+      const p = new CloudApi('u', 'k', f).status();
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(await p).toEqual({ connected: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not resend a write that might have been applied', async () => {
+    vi.useFakeTimers();
+    try {
+      const hang = hanging();
+      const p = new CloudApi('u', 'k', hang).tag().catch((e) => e);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await p).toBeInstanceOf(NetworkError);
+      expect(hang).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

@@ -29,10 +29,24 @@ export default async function poller(_jobRequest: unknown, context: JobContext) 
         : null;
     const r = await pollOnce(repo, source);
     console.log('[crate-digger] poll', JSON.stringify(r));
+    await warmApi(PUBLIC_URL);
     if (r.ok) context.closeWithSuccess();
     else context.closeWithFailure();
   } catch (e) {
     console.error('[crate-digger] poll fatal', e);
     context.closeWithFailure();
+  }
+}
+
+/**
+ * Ping the api function so it is less likely to be asleep (a slow "cold start") when the app is
+ * next opened. Best effort: never fails the poll.
+ */
+async function warmApi(publicUrl: string | undefined) {
+  if (!publicUrl) return;
+  try {
+    await fetch(`${publicUrl.replace(/\/+$/, '')}/server/api/health`, { signal: AbortSignal.timeout(10_000) });
+  } catch {
+    // ignore
   }
 }

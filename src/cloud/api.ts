@@ -39,6 +39,10 @@ export interface TagResult {
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
+/** First try is short: a cold Catalyst function often answers a retry faster than it finishes waking. */
+const FIRST_TRY_TIMEOUT_MS = 12_000;
+/** Requests that are safe to send twice. */
+const RETRYABLE = (method: string, path: string) => method === 'GET' || path === '/sync';
 
 /** Thin client for the Crate Digger backend (Catalyst function at /server/api). */
 export class CloudApi {
@@ -53,11 +57,21 @@ export class CloudApi {
   }
 
   private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
+    if (!RETRYABLE(method, path)) return this.attempt<T>(method, path, body, REQUEST_TIMEOUT_MS);
+    try {
+      return await this.attempt<T>(method, path, body, FIRST_TRY_TIMEOUT_MS);
+    } catch (e) {
+      if (!(e instanceof NetworkError)) throw e;
+      return this.attempt<T>(method, path, body, REQUEST_TIMEOUT_MS);
+    }
+  }
+
+  private async attempt<T>(method: string, path: string, body: unknown, timeoutMs: number): Promise<T> {
     let res: Response;
     // Without a limit, a request that Catalyst never answers (e.g. a stuck cold start) leaves
-    // the UI spinning forever. Give up after REQUEST_TIMEOUT_MS and surface a NetworkError.
+    // the UI spinning forever. Give up after timeoutMs and surface a NetworkError.
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       res = await this.fetchFn(`${this.base}${path}`, {
         method,
@@ -69,7 +83,7 @@ export class CloudApi {
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
     } catch {
-      throw new NetworkError();
+      throw new NetworkError("Couldn't reach your Crate Digger server. Check your connection and try again.");
     } finally {
       clearTimeout(timer);
     }
