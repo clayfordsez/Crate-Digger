@@ -29,7 +29,7 @@ Never paste secrets into chats, issues or commits.
    **Settings**.
 5. Find the project's app domain. It looks like
    `https://<project-name>-<org-id>.development.catalystserverless.com` (or `.in` etc.), e.g.
-   `https://crate-digger-60098548730.development.catalystserverless.in`. That's `PUBLIC_URL`, with
+   `https://crate-digger-12345678901.development.catalystserverless.in`. That's `PUBLIC_URL`, with
    no trailing slash. It's shown under **Web Client Hosting**, but often only after the first
    deploy. If so, leave `PUBLIC_URL` and the Spotify step until after step 6, then deploy again.
 

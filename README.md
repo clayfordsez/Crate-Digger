@@ -10,6 +10,22 @@ discography, take notes and track what you've already dug.
 
 It never follows artists or modifies your Spotify library; it only requests read-only permissions.
 
+## Get your own copy
+
+Crate Digger is single-user: everyone runs their own copy, with their own free Zoho Catalyst
+project and their own Spotify developer app. Nothing is shared, and your listening data stays in
+your own account.
+
+You need:
+- a **Spotify Premium** account (Spotify requires it for whoever owns the developer app);
+- a free **Zoho** account (for Catalyst);
+- a free **GitHub** account.
+
+Then:
+1. Click **Use this template → Create a new repository** at the top of this page. Make it
+   **Private** and give it any name.
+2. Follow **[SETUP.md](SETUP.md)** in your new repository. It takes about an hour, all in a browser.
+
 **Setting it up? Follow [SETUP.md](SETUP.md).**
 
 ---
