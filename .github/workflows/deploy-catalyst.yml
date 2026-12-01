@@ -64,7 +64,7 @@ jobs:
               --org "${{ vars.CATALYST_ORG_ID }}" \
               --dc "${{ vars.CATALYST_DC || 'us' }}" \
               --token "$CATALYST_TOKEN" \
-              --non-interactive > deploy.log 2>&1
+              --non-interactive $([ $attempt -gt 1 ] && echo --verbose) > deploy.log 2>&1
             code=$?
             set -e
             cat deploy.log
