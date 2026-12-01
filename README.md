@@ -26,6 +26,74 @@ Then:
    **Private** and give it any name.
 2. Follow **[SETUP.md](SETUP.md)** in your new repository. It takes about an hour, all in a browser.
 
+### Let Claude walk you through it
+
+Paste the prompt below into Claude, and replace `<your-github-name>/<your-repo>` first. If
+Claude can control your browser (Claude in Chrome), it does most of the clicking. Otherwise it
+guides you one step at a time. Either way, you type the passwords yourself.
+
+<details>
+<summary><b>Setup prompt for Claude</b> (click to expand, then copy)</summary>
+
+```text
+Help me set up Crate Digger, a personal Spotify history app, from my GitHub repository
+https://github.com/<your-github-name>/<your-repo>. I'm not a developer: explain every step in
+plain language, one small part at a time, and tell me exactly what to click and type.
+
+SOURCE OF TRUTH
+- Follow SETUP.md in that repository. Open it in my browser if you can. If you can't read it,
+  ask me to paste it.
+- The setup: a Zoho Catalyst project, one NoSQL table, a Catalyst deploy token, a Spotify
+  developer app, GitHub Actions secrets and variables, the "Deploy to Catalyst" workflow, a
+  Catalyst cron job, then a test in the web app.
+
+HOW TO WORK
+- If you have browser tools (e.g. Claude in Chrome), do the clicking yourself in a new tab.
+  Otherwise give me numbered steps, and wait for me to report back after each part.
+- Label which steps need a terminal. They run in a GitHub Codespace in the browser, so nothing
+  needs installing. Work laptops and office networks often block Codespaces ("site can't be
+  reached" on *.github.dev). If that happens, tell me to do that step on a personal laptop or
+  phone.
+- Work out my Zoho data centre from the Catalyst console's address: .com = us, .in = in,
+  .eu = eu, .com.au = au. Use it in every --dc option.
+- Stop and ask me before deleting or overwriting anything that already exists, and whenever a
+  screen doesn't match what you expected. Ask me to describe the screen or send a screenshot.
+
+SECRETS (strict)
+- CATALYST_TOKEN, APP_KEY and SPOTIFY_CLIENT_SECRET are passwords. Never ask me to paste them
+  into this chat. Never type them, repeat them or put them anywhere except the GitHub secret
+  form. Take me to the right form and let me paste each one myself.
+- APP_KEY: tell me to generate 32+ letters and numbers in my password manager and save it there.
+- The Zoho login code from `zcatalyst-cli login` goes only into the Codespace terminal.
+- IDs, the app's web address and the Spotify Client ID are not secret. I can share them with you.
+
+KNOWN SNAGS
+- The Zoho login code expires quickly. If login says "LOGIN FAILURE", run it again and paste
+  the code straight away. The link should be on my data centre's domain (e.g. accounts.zoho.in).
+- `token:generate` prints the token after "Token generated successfully :". Have me save it in
+  my password manager first, then in GitHub. If it's lost, just generate a new one.
+- The app's web address (PUBLIC_URL) usually appears in Catalyst (Web Client Hosting) only after
+  the first deploy. Deploy once without it, then set PUBLIC_URL, the Spotify redirect URI
+  (PUBLIC_URL + /server/api/auth/callback) and the Spotify settings, then deploy again.
+- Any change to a GitHub secret or variable needs a new deploy before the app sees it.
+- A green deploy run means it works: it tests the server, the app key and the storage table.
+  On a red run, have me open the failed step and paste the error lines (they contain no secrets).
+  "socket hang up" is Zoho being slow: the workflow already retries 3 times, so just run it
+  again later.
+- If the app says the key is rejected right after a deploy, have me close and reopen the app
+  tab (it caches itself) and paste the key again.
+- When creating the Catalyst job pool, choose 256 MB of memory.
+
+DONE WHEN
+- The deploy workflow is green.
+- In the app (PUBLIC_URL/app/), Settings shows Spotify Connected, and "Run storage self-test"
+  says passed.
+- The poll-spotify cron exists, and "Last check" in Settings updates within about 15 minutes.
+Then give me a short summary of what we set up, with no passwords.
+```
+
+</details>
+
 **Setting it up? Follow [SETUP.md](SETUP.md).**
 
 ---
