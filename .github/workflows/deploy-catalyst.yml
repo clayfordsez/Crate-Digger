@@ -53,13 +53,19 @@ jobs:
         working-directory: catalyst
         env:
           CATALYST_TOKEN: ${{ secrets.CATALYST_TOKEN }}
-        run: >
-          npx --yes zcatalyst-cli@1 deploy
-          --project "${{ vars.CATALYST_PROJECT_ID }}"
-          --org "${{ vars.CATALYST_ORG_ID }}"
-          --dc "${{ vars.CATALYST_DC || 'us' }}"
-          --token "$CATALYST_TOKEN"
-          --non-interactive
+        # The CLI can exit 0 even when it skipped a function, so check its output too.
+        run: |
+          set -o pipefail
+          npx --yes zcatalyst-cli@1 deploy \
+            --project "${{ vars.CATALYST_PROJECT_ID }}" \
+            --org "${{ vars.CATALYST_ORG_ID }}" \
+            --dc "${{ vars.CATALYST_DC || 'us' }}" \
+            --token "$CATALYST_TOKEN" \
+            --non-interactive 2>&1 | tee deploy.log
+          if grep -qE "skipping deploy of target|deploy skipped|Invalid functions" deploy.log; then
+            echo "::error::Catalyst skipped one or more functions; see the lines above."
+            exit 1
+          fi
       - name: Smoke test
         if: ${{ vars.PUBLIC_URL != '' }}
         run: |

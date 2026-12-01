@@ -15,7 +15,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'functions'), { recursive: true });
 
 const fns = [
-  { name: 'api', entry: 'server/catalyst-api.ts', type: 'aio' },
+  { name: 'api', entry: 'server/catalyst-api.ts', type: 'advancedio' },
   { name: 'poller', entry: 'server/catalyst-poller.ts', type: 'job' },
 ];
 
