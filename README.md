@@ -157,7 +157,7 @@ In the web app, open **Settings** and enter backend `http://127.0.0.1:8787` with
 no accounts. Simulate a widget tap with:
 
 ```bash
-curl -X POST -H "Authorization: Bearer dev-key-dev-key-dev-key" http://127.0.0.1:8787/server/api/tag
+curl -X POST -H "X-App-Key: dev-key-dev-key-dev-key" http://127.0.0.1:8787/server/api/tag
 ```
 
 Use a real Spotify app locally by setting `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` and

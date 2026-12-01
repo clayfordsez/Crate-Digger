@@ -28,9 +28,13 @@ Never paste secrets into chats, issues or commits.
    project. Find your **Org ID** → `CATALYST_ORG_ID`. It's shown in the org/profile menu, or under
    **Settings**.
 5. Find the project's app domain. It looks like
-   `https://cratedigger-XXXXXXXX.development.catalystserverless.com` (or `.in` etc.). That's
-   `PUBLIC_URL`, with no trailing slash. It's shown under **Web Client Hosting** or in the project's
-   overview.
+   `https://<project-name>-<org-id>.development.catalystserverless.com` (or `.in` etc.), e.g.
+   `https://crate-digger-60098548730.development.catalystserverless.in`. That's `PUBLIC_URL`, with
+   no trailing slash. It's shown under **Web Client Hosting**, but often only after the first
+   deploy. If so, leave `PUBLIC_URL` and the Spotify step until after step 6, then deploy again.
+
+The project name itself doesn't matter (e.g. `Crate-Digger` works too). Everything uses the
+Project ID.
 
 ## 2. Create the database table
 
@@ -51,6 +55,8 @@ The token lets GitHub Actions deploy for you. The Catalyst CLI needs Node.js, so
 **GitHub Codespace**, a terminal in your browser that already has Node:
 
 1. On the repo's GitHub page: **Code → Codespaces → Create codespace on main**.
+   Work laptops and office networks often block Codespaces (`*.github.dev`, "site can't be
+   reached"). Use a personal computer or phone for this step; everything else works anywhere.
 2. In the terminal that opens, run:
 
    ```bash
@@ -59,13 +65,19 @@ The token lets GitHub Actions deploy for you. The Catalyst CLI needs Node.js, so
 
    It prints a link. Open it, sign in to Zoho, approve, and paste the code it shows back into
    the **terminal**, never anywhere else.
+   - The link's domain should match your DC (e.g. `accounts.zoho.in` for `--dc in`).
+   - The code expires within a minute or two. Copy it whole and paste it straight away. If you
+     get "Unable to get the refresh_token from Zoho - LOGIN FAILURE", just run the login again.
 3. Then run:
 
    ```bash
    npx zcatalyst-cli token:generate --dc us
    ```
 
-   Copy the printed token into the GitHub **secret** `CATALYST_TOKEN` (step 5).
+   It prints `✔ Token generated successfully :` followed by the token (a long string, usually
+   starting `1000.`). Copy just the token, put it in your password manager straight away, then
+   into the GitHub **secret** `CATALYST_TOKEN` (step 5). If you lose it, run `token:generate`
+   again; you get a new one.
 4. Delete the codespace afterwards (**Code → Codespaces → ⋯ → Delete**). Personal accounts get
    free monthly Codespaces hours, and this uses a few minutes.
 
@@ -90,8 +102,10 @@ In the GitHub repo, go to **Settings → Secrets and variables → Actions**.
 
 **Secrets** tab, using **New repository secret**:
 - `CATALYST_TOKEN`: from step 3.
-- `APP_KEY`: make up a long random string, 32+ characters. A password manager's generator is
-  ideal. This is the password your phone and widget use to talk to your backend.
+- `APP_KEY`: make up a long random string, 32+ characters, letters and numbers only (easier to
+  paste and type). A password manager's generator is ideal; save it there too. This is the
+  password your phone and widget use to talk to your backend. GitHub never shows a secret again,
+  so if you're unsure what you saved, generate a new one, **Update** the secret, and redeploy.
 - `SPOTIFY_CLIENT_SECRET`: from step 4.
 
 **Variables** tab:
@@ -103,13 +117,22 @@ In the GitHub repo, go to **Settings → Secrets and variables → Actions**.
 ## 6. Deploy
 
 Go to **Actions → Deploy to Catalyst → Run workflow**. Every push to `main` redeploys automatically.
-The workflow ends with a smoke test of `/server/api/health` and `/app/`.
+Changing a secret or variable needs a redeploy before the app sees it.
+
+Zoho's upload API sometimes times out ("socket hang up"), so the workflow retries the deploy up
+to 3 times. When `PUBLIC_URL` is set, it ends with a smoke test that:
+- checks `/server/api/health` and `/app/`;
+- calls `/server/api/status` with your real `APP_KEY`;
+- runs the storage self-test (`/server/api/health/deep`) and prints each check.
+
+A green run therefore means the backend, the key and the NoSQL table all work.
 
 ## 7. Schedule the history collector (every 15 minutes)
 
 In the Catalyst console, open **Job Scheduling**:
 
-1. **Job Pools → Create**: a *Function* job pool, e.g. `crate-digger-pool`.
+1. **Job Pools → Create**: a *Function* job pool, e.g. `crate-digger-pool`. When asked for max
+   compute memory, choose 256 MB (the poller is tiny).
 2. **Cron → Create**:
    - Name `poll-spotify`, type **Recurring / cron expression**: `*/15 * * * *`
    - Target: **Job Function** `poller` in `crate-digger-pool`
@@ -154,9 +177,12 @@ Add the output as the secret `ANDROID_KEYSTORE_BASE64`, and the password as
 | Symptom | Fix |
 | --- | --- |
 | Deploy fails on "project not found" | Check `CATALYST_PROJECT_ID`, `CATALYST_ORG_ID` and `CATALYST_DC` match the console. |
+| Deploy fails: "skipping deploy of target [api] since API Error: socket hang up" on all 3 attempts | Zoho's side is slow. Run the workflow again a little later. |
+| `/server/api/health` says `"configured":false` | The api function didn't get the latest settings: the deploy for them failed. Redeploy until green. |
+| App says "app key rejected" | Re-enter the key, after closing and reopening the app tab so you have the latest version. If it persists, generate a new key, update the `APP_KEY` secret and redeploy. Clients must send the key in `X-App-Key`: Catalyst answers `Authorization: Bearer …` itself with `INVALID_TOKEN`. |
 | Storage self-test fails | Check the NoSQL table name and keys: `pk` and `sk`, both String. |
 | Spotify "INVALID_CLIENT: Invalid redirect URI" | The dashboard Redirect URI must equal `PUBLIC_URL/server/api/auth/callback` exactly. |
 | 403 from Spotify | Add your account under **User Management**; the owner needs Premium. |
-| Widget says "App key rejected" | Re-pair from the web app's Settings (the key changed). |
+| Widget says "App key rejected" | Re-pair from the web app's Settings (the key changed). Widgets older than v0.2.4 send the key in a header Catalyst blocks: install the latest APK. |
 | Widget says "Reconnect Spotify" | Open the app → Settings → Reconnect Spotify. |
 | "Last check" is old in Settings | The cron isn't running. Check step 7 and the job's logs in the console. |
