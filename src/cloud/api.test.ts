@@ -5,12 +5,12 @@ const respond = (status: number, body: unknown, headers: Record<string, string> 
   vi.fn(async () => new Response(JSON.stringify(body), { status, headers })) as unknown as typeof fetch;
 
 describe('CloudApi', () => {
-  it('sends the app key as a bearer token to /server/api', async () => {
+  it('sends the app key in X-App-Key to /server/api', async () => {
     const f = vi.fn(async () => new Response('{"crate":[],"releases":[]}', { status: 200 }));
     await new CloudApi('https://x.example/', 'secret-key', f as unknown as typeof fetch).crate();
     expect(f).toHaveBeenCalledWith('https://x.example/server/api/crate', expect.objectContaining({
       method: 'GET',
-      headers: { Authorization: 'Bearer secret-key' },
+      headers: { 'X-App-Key': 'secret-key' },
     }));
   });
 

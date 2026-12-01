@@ -103,7 +103,7 @@ final class Api {
             // Catalyst functions can cold-start, so allow a generous read timeout.
             c.setConnectTimeout(8000);
             c.setReadTimeout(20000);
-            c.setRequestProperty("Authorization", "Bearer " + key);
+            c.setRequestProperty("X-App-Key", key);
             c.setRequestProperty("Accept", "application/json");
             if ("POST".equals(method)) {
                 c.setDoOutput(true);

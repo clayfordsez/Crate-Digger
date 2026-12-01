@@ -69,6 +69,12 @@ describe('auth', () => {
     expect((await call('GET', '/server/api/health', undefined, { authorization: '' })).status).toBe(200);
   });
 
+  it('accepts the app key in X-App-Key (what the apps send through Catalyst)', async () => {
+    const { call } = setup();
+    expect((await call('GET', '/server/api/crate', undefined, { authorization: '', 'x-app-key': KEY })).status).toBe(200);
+    expect((await call('GET', '/server/api/crate', undefined, { authorization: '', 'x-app-key': 'nope' })).status).toBe(401);
+  });
+
   it('refuses to run with a weak or missing APP_KEY', async () => {
     const { call, ctx } = setup();
     ctx.env.APP_KEY = 'short';

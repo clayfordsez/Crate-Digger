@@ -80,7 +80,15 @@ jobs:
 
       - name: Smoke test
         if: ${{ vars.PUBLIC_URL != '' }}
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
         run: |
           sleep 10
           curl -fsS "${{ vars.PUBLIC_URL }}/server/api/health" && echo
           curl -fsS -o /dev/null -w "web app: HTTP %{http_code}\n" "${{ vars.PUBLIC_URL }}/app/"
+          # The app key must reach the function (X-App-Key is what the apps send).
+          code=$(curl -sS -o status.json -w "%{http_code}" -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/status")
+          echo "status with X-App-Key: HTTP $code"; head -c 300 status.json; echo
+          bearer=$(curl -sS -o bearer.json -w "%{http_code}" -H "Authorization: Bearer $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/status")
+          echo "status with Authorization: Bearer: HTTP $bearer"; head -c 300 bearer.json; echo
+          [ "$code" = "200" ] || { echo "::error::The backend rejected the app key (HTTP $code)."; exit 1; }

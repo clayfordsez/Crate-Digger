@@ -56,7 +56,7 @@ export class CloudApi {
       res = await this.fetchFn(`${this.base}${path}`, {
         method,
         headers: {
-          Authorization: `Bearer ${this.key}`,
+          'X-App-Key': this.key,
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,

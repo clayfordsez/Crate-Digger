@@ -102,7 +102,7 @@ function cors(req: ApiRequest, env: Env): Record<string, string> {
   if (origin && allowed.includes(origin)) {
     return {
       'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Allow-Headers': 'X-App-Key, Authorization, Content-Type',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       Vary: 'Origin',
     };
@@ -114,8 +114,10 @@ function requireAuth(req: ApiRequest, env: Env) {
   if (!env.APP_KEY || env.APP_KEY.length < 16) {
     throw new HttpError(500, 'Server misconfigured: APP_KEY is missing or shorter than 16 characters.');
   }
+  // Clients send X-App-Key: Catalyst's gateway treats the Authorization header as its own
+  // (Zoho) credentials. Bearer is still accepted for direct/local calls.
   const h = req.headers.authorization ?? '';
-  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  const token = req.headers['x-app-key'] || (h.startsWith('Bearer ') ? h.slice(7) : '');
   if (!token || !safeEqual(token, env.APP_KEY)) throw new HttpError(401, 'Missing or wrong app key.');
 }
 
