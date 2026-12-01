@@ -92,3 +92,7 @@ jobs:
           bearer=$(curl -sS -o bearer.json -w "%{http_code}" -H "Authorization: Bearer $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/status")
           echo "status with Authorization: Bearer: HTTP $bearer"; head -c 300 bearer.json; echo
           [ "$code" = "200" ] || { echo "::error::The backend rejected the app key (HTTP $code)."; exit 1; }
+          # Exercise every storage operation against the real NoSQL table.
+          deep=$(curl -sS -o deep.json -w "%{http_code}" -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/health/deep")
+          echo "storage self-test: HTTP $deep"; cat deep.json; echo
+          grep -q '"ok":true' deep.json || { echo "::error::Storage self-test failed; see the per-check results above."; exit 1; }

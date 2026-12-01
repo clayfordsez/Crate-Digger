@@ -2,6 +2,15 @@ import { NoSQL, NoSQLEnum, NoSQLItem, NoSQLMarshall } from '@zcatalyst/nosql';
 import type { Kv, KvItem, QueryOptions } from './kv';
 
 type Table = ReturnType<NoSQL['table']>;
+type ReadResponse = Awaited<ReturnType<Table['fetchItem']>>;
+
+/**
+ * Rows of a read. Catalyst omits the `get` array when nothing matched, and the SDK's
+ * getResponseData() then throws "Invalid NoSQL response for read operation".
+ */
+function readRows(res: ReadResponse) {
+  return (res as unknown as { get?: unknown[] }).get ? res.getResponseData() : [];
+}
 type Condition = Parameters<Table['queryTable']>[0]['key_condition'];
 
 const { NoSQLOperator, NoSQLConditionGroupOperator } = NoSQLEnum;
@@ -29,7 +38,7 @@ export class NoSqlKv implements Kv {
 
   async get(pk: string, sk: string) {
     const res = await this.table.fetchItem({ keys: [this.keys(pk, sk)], consistent_read: true });
-    const item = res.getResponseData()[0]?.item;
+    const item = readRows(res)[0]?.item;
     return item?.getString('json') ?? null;
   }
 
@@ -72,7 +81,7 @@ export class NoSqlKv implements Kv {
         start_key,
         consistent_read: true,
       });
-      for (const d of res.getResponseData()) {
+      for (const d of readRows(res)) {
         const it = d.item;
         if (!it) continue;
         const sk = it.getString('sk') ?? '';
