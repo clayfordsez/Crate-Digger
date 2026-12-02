@@ -131,6 +131,24 @@ describe('buildListenNext', () => {
     expect(again.sections.flatMap((s) => s.picks).some((p) => p.artist === 'Mad Professor')).toBe(false);
   });
 
+  it('rebuilds once new plays come in, not before', async () => {
+    const { ctx, repo } = await setup();
+    const first = await getListenNext(ctx);
+    expect(first.playsThrough).toBeTruthy();
+    await repo.saveStats({ lastPlayedAt: first.playsThrough });
+    const later = { ...ctx, now: NOW + 30 * 60_000 };
+    // Nothing new played: the saved picks are served as they are.
+    expect((await getListenNext(later)).builtAt).toBe(first.builtAt);
+    // A new play arrives: the next visit rebuilds from it.
+    const fresh = play('Brand New Band', 'Debut', 'nb1', 0);
+    fresh.playedAt = new Date(NOW + 20 * 60_000).toISOString();
+    await repo.putPlays([fresh]);
+    await repo.saveStats({ lastPlayedAt: fresh.playedAt });
+    const rebuilt = await getListenNext(later);
+    expect(rebuilt.builtAt).not.toBe(first.builtAt);
+    expect(rebuilt.playsThrough).toBe(fresh.playedAt);
+  });
+
   it('says what is missing without Last.fm', async () => {
     const { ctx } = await setup();
     const m = await buildListenNext({ ...ctx, src: { ...ctx.src, lastfm: null } }, 10_000);

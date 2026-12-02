@@ -40,6 +40,8 @@ export interface ListenNext {
   genres: { name: string; weight: number }[];
   sections: ListenSection[];
   builtAt: string;
+  /** The newest play this was built from: a newer play means it's out of date. */
+  playsThrough?: string;
   /** True when the time limit cut the build short; it fills in on the next refresh. */
   partial?: boolean;
   /** Why a section is missing, e.g. Last.fm isn't set up. */

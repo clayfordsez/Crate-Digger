@@ -350,7 +350,8 @@ export async function buildListenNext(ctx: ListenCtx, budgetMs: number): Promise
       picks: dedupe(fresh),
     },
   ];
-  return { genres, sections, builtAt: new Date(now).toISOString(), partial: budget.cut || undefined, notes: notes.length ? notes : undefined };
+  const playsThrough = history.reduce<string | undefined>((m, p) => (!m || p.playedAt > m ? p.playedAt : m), undefined);
+  return { genres, sections, builtAt: new Date(now).toISOString(), playsThrough, partial: budget.cut || undefined, notes: notes.length ? notes : undefined };
 }
 
 function dedupe(picks: Pick[]) {
@@ -406,9 +407,18 @@ export function nextAlbum(
 // ------------------------------------------------------------------ serve
 
 /** The saved model (rebuilt when stale or on request), minus anything you've hidden. */
+/** Rebuild after this long when there's been new listening since the last build. */
+export const NEW_PLAYS_REBUILD_MS = 5 * 60_000;
+
+/** True when plays newer than the model have come in (and it isn't brand new). */
+export function behindPlays(model: ListenNext, lastPlayedAt: string | undefined, now: number) {
+  return !!lastPlayedAt && (!model.playsThrough || lastPlayedAt > model.playsThrough) && now - Date.parse(model.builtAt) > NEW_PLAYS_REBUILD_MS;
+}
+
 export async function getListenNext(ctx: ListenCtx, { refresh = false, budgetMs = 22_000 } = {}): Promise<ListenNext> {
   let model = await ctx.repo.getCache<ListenNext>(MODEL_KEY);
-  const stale = !model || model.partial || ctx.now - Date.parse(model.builtAt) > 24 * 3_600_000;
+  const last = (await ctx.repo.getStats()).lastPlayedAt;
+  const stale = !model || model.partial || ctx.now - Date.parse(model.builtAt) > 24 * 3_600_000 || behindPlays(model, last, ctx.now);
   if (refresh || stale) {
     model = await buildListenNext(ctx, budgetMs);
     await ctx.repo.putCache(MODEL_KEY, model);
@@ -419,7 +429,8 @@ export async function getListenNext(ctx: ListenCtx, { refresh = false, budgetMs 
 /** Background rebuild (poller): runs when the saved model is old or incomplete. */
 export async function refreshListenNextIfStale(ctx: ListenCtx, budgetMs: number) {
   const model = await ctx.repo.getCache<ListenNext>(MODEL_KEY);
-  if (model && !model.partial && ctx.now - Date.parse(model.builtAt) < MODEL_STALE_MS) return false;
+  const last = (await ctx.repo.getStats()).lastPlayedAt;
+  if (model && !model.partial && ctx.now - Date.parse(model.builtAt) < MODEL_STALE_MS && !behindPlays(model, last, ctx.now)) return false;
   await ctx.repo.putCache(MODEL_KEY, await buildListenNext(ctx, budgetMs));
   return true;
 }

@@ -137,7 +137,9 @@ export class LiteApi {
     if (!refresh) {
       try {
         const saved = JSON.parse(safeGet(K_LISTEN) ?? 'null') as ListenNext | null;
-        if (saved && !saved.partial && Date.now() - Date.parse(saved.builtAt) < LISTEN_TTL_MS) return withoutHidden(saved, hidden);
+        const newest = (await this.target.plays.orderBy('playedAt').last())?.playedAt;
+        const behind = !!newest && (!saved?.playsThrough || newest > saved.playsThrough) && Date.now() - Date.parse(saved?.builtAt ?? '') > 5 * 60_000;
+        if (saved && !saved.partial && !behind && Date.now() - Date.parse(saved.builtAt) < LISTEN_TTL_MS) return withoutHidden(saved, hidden);
       } catch {
         /* rebuild */
       }

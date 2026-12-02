@@ -8,7 +8,8 @@ import { useToast } from '../components/Toast';
 import { db } from '../lib/db';
 import { artistKey } from '../lib/discover';
 import type { ListenNext as Model, Pick } from '../lib/listen';
-import { getDiscovery } from '../lib/runtime';
+import { getCloudApi, getDiscovery, getSource } from '../lib/runtime';
+import { mergePlays } from '../lib/plays';
 import { IS_LITE, storageKey } from '../lib/settings';
 import type { CrateEntry } from '../lib/types';
 import { friendlyError } from '../spotify/errors';
@@ -59,6 +60,13 @@ export function ListenNext() {
       setLoading(true);
       setError(null);
       try {
+        // Pull in what was just played so the picks reflect it.
+        const cloud = getCloudApi();
+        if (cloud) await cloud.sync().catch(() => {});
+        else {
+          const recent = await getSource()?.getRecentlyPlayed().catch(() => null);
+          if (recent) await mergePlays(db, recent);
+        }
         const m = await api.listenNext(refresh);
         setModel(m);
         save(m);
