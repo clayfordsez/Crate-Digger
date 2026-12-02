@@ -26,4 +26,5 @@
     <string name="confirm_title">Pair widget?</string>
     <string name="confirm_message">Send widget taps to %1$s?</string>
     <string name="confirm_yes">Pair</string>
+    <string name="setup_label">Widget setup</string>
 </resources>

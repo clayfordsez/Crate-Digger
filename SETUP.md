@@ -171,7 +171,12 @@ Catalyst was down for hours), the app tells you in **Settings**.
 2. In the Crate Digger web app: **Settings → Android widget → Pair widget**, then confirm.
 3. Long-press the home screen → **Widgets → Crate Digger** → drag it out.
 4. Tap the amber **+** while a song plays to save that artist. Tap the rest of the widget to
-   open your crate.
+   open Crate Digger.
+
+The same download is also the **Crate Digger app**: its icon opens the web app in its own window,
+separate from Chrome, signed in with the key you paired. Links to Spotify, AllMusic and so on
+open in their own apps. To get back to pairing, long-press the icon → **Widget setup**. (Export
+backup still needs Chrome.)
 
 ### Optional: a stable signing key for widget updates
 

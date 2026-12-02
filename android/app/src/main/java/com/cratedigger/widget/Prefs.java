@@ -2,8 +2,6 @@ package com.cratedigger.widget;
 
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
-import android.provider.Browser;
 import android.content.SharedPreferences;
 
 /** Backend URL + app key, stored privately on the device. */
@@ -53,15 +51,8 @@ final class Prefs {
         return url(c) + "/app/";
     }
 
-    /**
-     * Opens the web app. If it's installed as an app, Android hands the link to it. Otherwise
-     * Chrome would open a new tab on every tap; tagging the link with our app id makes Chrome
-     * reuse the same tab instead.
-     */
+    /** Opens Crate Digger in its own app window (not a browser tab). */
     static Intent openAppIntent(Context c) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(appUrl(c)));
-        i.putExtra(Browser.EXTRA_APPLICATION_ID, c.getPackageName());
-        i.putExtra(Browser.EXTRA_CREATE_NEW_TAB, false);
-        return i;
+        return new Intent(c, AppActivity.class);
     }
 }

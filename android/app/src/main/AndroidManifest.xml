@@ -11,14 +11,28 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CrateDigger">
 
+        <!-- The app itself: your Crate Digger web app in its own window. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".AppActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <!-- Widget setup / pairing (also reachable by long-pressing the app icon). -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/setup_label"
+            android:launchMode="singleTop">
             <!-- Pairing link from the web app: cratedigger://pair?url=…&key=… -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
