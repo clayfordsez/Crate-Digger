@@ -2,7 +2,7 @@ import { MemoryKv } from '../kv';
 import { Repo } from '../repo';
 import { Bandcamp, parseTags } from './bandcamp';
 import type { SourceDeps } from './fetch';
-import { artistGenres, asGenre, mergeKindred, rankEssentials, type Sources } from './genre';
+import { artistGenres, asGenre, mergeKindred, rankEssentials, spread, type Sources } from './genre';
 import { LastFm } from './lastfm';
 
 const deps = (handler: (url: string) => { status?: number; body: unknown }): SourceDeps => ({
@@ -113,5 +113,13 @@ describe('artistGenres', () => {
       { name: 'post-punk', score: 1.48, sources: ['lastfm', 'bandcamp'] },
       { name: 'indie rock', score: 0.5, sources: ['bandcamp'] },
     ]);
+  });
+});
+
+describe('spread', () => {
+  it('keeps at most two picks per artist', () => {
+    const p = (artist: string, title: string) => ({ key: title, kind: 'track' as const, artist, title, reason: '', genres: [] });
+    const out = spread([p('Arctic Monkeys', '1'), p('arctic monkeys', '2'), p('Arctic Monkeys', '3'), p('The Strokes', '4')]);
+    expect(out.map((x) => x.title)).toEqual(['1', '2', '4']);
   });
 });

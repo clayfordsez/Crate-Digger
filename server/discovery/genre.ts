@@ -209,8 +209,8 @@ export async function genrePage(
   if (lfm) {
     if (!country) {
       listenNext = {
-        albums: lfmAlbums.map((a, i) => genrePick('album', a, `#${i + 1} ${genre} album on Last.fm`, genre)).slice(0, 12),
-        tracks: lfmTracks.map((t, i) => genrePick('track', t, `#${i + 1} ${genre} song on Last.fm`, genre)).slice(0, 12),
+        albums: spread(lfmAlbums.map((a, i) => genrePick('album', a, `#${i + 1} ${genre} album on Last.fm`, genre))).slice(0, 12),
+        tracks: spread(lfmTracks.map((t, i) => genrePick('track', t, `#${i + 1} ${genre} song on Last.fm`, genre))).slice(0, 12),
       };
     } else {
       const left = Math.max(2_000, budgetMs - (Date.now() - started));
@@ -440,3 +440,14 @@ const countryLabel = (code: string) => {
     return code;
   }
 };
+
+/** At most two picks per artist, so one huge band doesn't fill the list. */
+export function spread(picks: Pick[], max = 2) {
+  const seen = new Map<string, number>();
+  return picks.filter((p) => {
+    const k = artistKey(p.artist);
+    const n = (seen.get(k) ?? 0) + 1;
+    seen.set(k, n);
+    return n <= max;
+  });
+}
