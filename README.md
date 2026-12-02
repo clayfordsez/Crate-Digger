@@ -132,6 +132,18 @@ Then give me a short summary of what we set up, with no passwords.
   Narrow any page to a country (e.g. dub → UK). Saving an artist from a genre page notes how
   you found them, e.g. "via dub (United Kingdom) → kindred spirits (from Cheshire Cat)".
   Pages are cached for 3 days, and the first visit to a genre takes up to ~20 seconds.
+- **Listen next** (its own tab): for "what do I want to listen to?" moments. It offers concrete
+  albums and artists to press play on, each with a reason and genre tags, in four sections:
+  - **Pick up where you left off:** the next album you haven't heard from artists you're
+    exploring or saved.
+  - **Because you've been playing…:** more of your recent artists, and artists like them.
+  - **From your digs:** new artists similar to several in your crate.
+  - **Fresh in your genres:** recent releases in the genres you play most.
+  
+  Filter by genre, shuffle, or tap ✕ ("not for me"). Genre pages get a "Listen next" strip of
+  the genre's essential albums and songs, and artist pages list similar artists, each with an
+  album to start on. The picks rebuild in the background every couple of hours (Last.fm key
+  recommended).
 - **Explored:** your discovery history by month, with "Have I dug this artist before?"
 - **Cloud sync:** the server is the source of truth. Offline edits queue locally and sync when
   you're back online; the newest edit wins.

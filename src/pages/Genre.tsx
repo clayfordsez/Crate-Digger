@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { genrePath } from '../components/GenreInput';
-import { IconBack, IconCheck, IconExternal, IconPlus, IconRefresh } from '../components/icons';
+import { PickList } from '../components/Picks';
+import { IconBack, IconExternal, IconRefresh } from '../components/icons';
 import { EmptyState, ErrorBanner, SkeletonRows } from '../components/States';
-import { useToast } from '../components/Toast';
-import { describeExisting } from '../components/useCrate';
-import { removeFromCrate } from '../lib/crate';
+import { SaveButton, useDiscoverSave } from '../components/useDiscoverSave';
 import { db } from '../lib/db';
 import {
   allMusicSearchUrl,
@@ -133,6 +132,22 @@ export function Genre() {
         </>
       ) : page ? (
         <>
+          {page.listenNext && (page.listenNext.albums.length > 0 || page.listenNext.tracks.length > 0) && (
+            <Section
+              title={`Listen next in ${genre}`}
+              hint={
+                country
+                  ? `The most-played album and song from the ${countryName(country)} essentials (Last.fm).`
+                  : `The albums and songs listeners play most for ${genre} (Last.fm). Press play to start your dig.`
+              }
+            >
+              {page.listenNext.albums.length > 0 && <div className="hint-tag sub-hint">Start with these albums</div>}
+              <PickList picks={page.listenNext.albums} show={4} saved={savedByName} via={(p) => `${via('listen next')}: ${p.title}`} />
+              {page.listenNext.tracks.length > 0 && <div className="hint-tag sub-hint">Essential songs</div>}
+              <PickList picks={page.listenNext.tracks} show={5} saved={savedByName} via={(p) => `${via('listen next')}: ${p.title}`} />
+            </Section>
+          )}
+
           <Lineage page={page} from={{ mbid: fromMbid, name: fromName }} />
 
           <Section title="The essentials" hint="Artists who define the genre: tagged by listeners on MusicBrainz and Last.fm, weighted by ListenBrainz listeners and Discogs collectors.">
@@ -227,53 +242,6 @@ function Lineage({ page, from }: { page: GenrePage; from: { mbid?: string; name?
         </a>
       </div>
     </Section>
-  );
-}
-
-/** Save a discovered artist: the server finds them on Spotify and records how you found them. */
-function useDiscoverSave() {
-  const api = getCloudApi();
-  const toast = useToast();
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState<Set<string>>(new Set());
-
-  const save = async (a: { name: string; mbid?: string; spotifyId?: string }, via: string) => {
-    const k = artistKey(a.name);
-    if (!api || busy.has(k)) return;
-    setBusy((b) => new Set(b).add(k));
-    try {
-      const r = await api.discoverAdd({ ...a, via });
-      await db.crate.put(r.entry);
-      if (r.result === 'added') {
-        toast(`Added ${r.entry.name} to your crate`, { label: 'Undo', run: () => void removeFromCrate(db, r.entry.artistId) });
-      } else {
-        toast(describeExisting(r.entry), { label: 'View', run: () => navigate(`/artist/${r.entry.artistId}`) });
-      }
-    } catch (e) {
-      toast(friendlyError(e));
-    } finally {
-      setBusy((b) => {
-        const n = new Set(b);
-        n.delete(k);
-        return n;
-      });
-    }
-  };
-  return { save, busy };
-}
-
-function SaveButton({ name, entry, busy, onSave }: { name: string; entry?: CrateEntry; busy: boolean; onSave: () => void }) {
-  if (entry) {
-    return (
-      <Link className="icon-btn" to={`/artist/${entry.artistId}`} aria-label={`${name} is in your crate`}>
-        <IconCheck />
-      </Link>
-    );
-  }
-  return (
-    <button className={`icon-btn ${busy ? 'spinning' : ''}`} disabled={busy} onClick={onSave} aria-label={`Save ${name} to crate`}>
-      <IconPlus />
-    </button>
   );
 }
 

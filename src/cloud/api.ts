@@ -1,4 +1,5 @@
 import type { ArtistGenres, GenrePage } from '../lib/discover';
+import type { ListenNext, Pick } from '../lib/listen';
 import type { Backup } from '../lib/backup';
 import type { ArtistInfo, CrateEntry, NowPlaying, Play, Release, ReleaseProgress } from '../lib/types';
 import { AuthRequiredError, NetworkError, RateLimitError, SpotifyError } from '../spotify/errors';
@@ -151,4 +152,10 @@ export class CloudApi {
   };
   discoverAdd = (b: { name: string; mbid?: string; spotifyId?: string; via?: string }) =>
     this.req<{ result: 'added' | 'exists'; entry: CrateEntry }>('POST', '/discover/add', b);
+  similarArtists = (name: string) =>
+    this.req<{ configured: boolean; artists: Pick[] }>('GET', `/discover/similar?${new URLSearchParams({ name })}`, undefined, DISCOVERY_TIMEOUT_MS);
+
+  // ---- listen next ----
+  listenNext = (refresh = false) => this.req<ListenNext>('GET', `/listen-next${refresh ? '?refresh=1' : ''}`, undefined, DISCOVERY_TIMEOUT_MS);
+  hidePick = (key: string) => this.req<{ ok: true }>('POST', '/listen-next/hide', { key });
 }

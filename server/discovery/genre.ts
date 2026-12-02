@@ -5,7 +5,8 @@ import type { Repo } from '../repo';
 import { Bandcamp } from './bandcamp';
 import { Discogs, splitTitle, type DiscogsResult } from './discogs';
 import type { SourceDeps } from './fetch';
-import { LastFm, type LfmArtist } from './lastfm';
+import { LastFm, lfmArtistName, type LfmArtist, type LfmItem } from './lastfm';
+import { pickKey, type GenreListenNext, type Pick } from '../../src/lib/listen';
 import { ListenBrainz, type LbSimilar } from './listenbrainz';
 import { MusicBrainz, onGenre, type MbArtist, type MbReleaseGroup } from './musicbrainz';
 import { Wikipedia } from './wikipedia';
@@ -152,7 +153,7 @@ export async function genrePage(
   const started = Date.now();
   const genre = normalizeGenre(q.genre);
   const country = q.country?.toUpperCase() || undefined;
-  const key = `genre2:${genre}|${country ?? ''}|${q.fromMbid ?? ''}|${q.fromName ? artistKey(q.fromName) : ''}`;
+  const key = `genre3:${genre}|${country ?? ''}|${q.fromMbid ?? ''}|${q.fromName ? artistKey(q.fromName) : ''}`;
   if (!q.refresh) {
     const cached = await repo.getCache<GenrePage>(key);
     if (cached && fresh(cached.fetchedAt, PAGE_TTL, now)) return cached;
@@ -171,7 +172,7 @@ export async function genrePage(
 
   // MusicBrainz calls are serialized by its gate; the others run alongside.
   const lfm = src.lastfm;
-  const [lineage, mbArtists, mbReleases, similar, dcEssentials, dcNew, lfmSimilar, lfmTop] = await Promise.all([
+  const [lineage, mbArtists, mbReleases, similar, dcEssentials, dcNew, lfmSimilar, lfmTop, lfmAlbums, lfmTracks] = await Promise.all([
     soft('wikipedia', src.wiki.lineage(genre), null),
     soft('musicbrainz', src.mb.artistsByTag(genre, { country }), [] as MbArtist[]),
     soft('musicbrainz', src.mb.newReleaseGroups(genre, since), [] as MbReleaseGroup[]),
@@ -186,6 +187,8 @@ export async function genrePage(
       : Promise.resolve([]),
     lfm && q.fromName ? soft('lastfm', lfm.similar({ name: q.fromName }), [] as LfmArtist[]) : Promise.resolve([] as LfmArtist[]),
     lfm ? soft('lastfm', lfm.tagTopArtists(genre), [] as LfmArtist[]) : Promise.resolve([] as LfmArtist[]),
+    lfm && !country ? soft('lastfm', lfm.tagTopAlbums(genre, 20), [] as LfmItem[]) : Promise.resolve([] as LfmItem[]),
+    lfm && !country ? soft('lastfm', lfm.tagTopTracks(genre, 20), [] as LfmItem[]) : Promise.resolve([] as LfmItem[]),
   ]);
 
   const tagged = mbArtists.filter((a) => tagStrength(a, genre) > 0);
@@ -198,12 +201,41 @@ export async function genrePage(
       )
     : new Map<string, number>();
 
+  const essentials = rankEssentials(genre, tagged, listeners, dcEssentials, country ? [] : lfmTop, country ? lfmTop : []);
+
+  // "Listen next": the genre's essential albums and songs. Last.fm can't filter by country, so
+  // a country page uses the most-played album and song of each of its essential artists.
+  let listenNext: GenreListenNext | undefined;
+  if (lfm) {
+    if (!country) {
+      listenNext = {
+        albums: lfmAlbums.map((a, i) => genrePick('album', a, `#${i + 1} ${genre} album on Last.fm`, genre)).slice(0, 12),
+        tracks: lfmTracks.map((t, i) => genrePick('track', t, `#${i + 1} ${genre} song on Last.fm`, genre)).slice(0, 12),
+      };
+    } else {
+      const left = Math.max(2_000, budgetMs - (Date.now() - started));
+      const top = essentials.slice(0, 6);
+      const each = await soft(
+        'lastfm',
+        Promise.all(top.map((a) => Promise.all([lfm.artistTopAlbums(a, 1), lfm.artistTopTracks(a, 1)]))),
+        [] as [LfmItem[], LfmItem[]][],
+        left,
+      );
+      const where = countryLabel(country);
+      listenNext = {
+        albums: each.flatMap(([al], i) => (al[0] ? [genrePick('album', al[0], `Most-played album by ${top[i].name}, a ${where} essential`, genre)] : [])),
+        tracks: each.flatMap(([, tr], i) => (tr[0] ? [genrePick('track', tr[0], `Most-played song by ${top[i].name}`, genre)] : [])),
+      };
+    }
+  }
+
   const page: GenrePage = {
     genre,
     country,
     countries: topCountries(tagged),
     lineage,
-    essentials: rankEssentials(genre, tagged, listeners, dcEssentials, country ? [] : lfmTop, country ? lfmTop : []),
+    listenNext,
+    essentials,
     kindred: mergeKindred(lfmSimilar, similar, q),
     kindredOf: q.fromName,
     newReleases: mergeReleases(mbReleases.filter((g) => onGenre(g.tags, genre)), dcNew),
@@ -394,3 +426,17 @@ export function mergeReleases(mb: MbReleaseGroup[], discogs: DiscogsResult[]): D
   }
   return [...out.values()].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, MAX_RELEASES);
 }
+
+function genrePick(kind: 'album' | 'track', item: LfmItem, reason: string, genre: string): Pick {
+  const artist = lfmArtistName(item);
+  return { key: pickKey(kind, artist, item.name), kind, artist, title: item.name, reason, genres: [genre] };
+}
+
+const REGION = new Intl.DisplayNames(['en'], { type: 'region' });
+const countryLabel = (code: string) => {
+  try {
+    return REGION.of(code) ?? code;
+  } catch {
+    return code;
+  }
+};

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Artwork } from '../components/Artwork';
 import { DigGenres } from '../components/DigGenres';
+import { SimilarArtists } from '../components/SimilarArtists';
 import { IconBack, IconCheck, IconExternal, IconPlus, IconRefresh } from '../components/icons';
 import { StatusPicker } from '../components/Status';
 import { ErrorBanner, SkeletonRows } from '../components/States';
@@ -197,6 +198,8 @@ export function ArtistDetail() {
       )}
 
       <DigGenres artistId={id} name={data?.artist.name ?? entry?.name ?? ''} />
+
+      <SimilarArtists name={data?.artist.name ?? entry?.name ?? ''} />
 
       <h2 className="section-title">Discography</h2>
       {mainReleases > 0 && (

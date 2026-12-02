@@ -9,6 +9,7 @@ import type { Kv } from './kv';
 import { pollOnce } from './poll';
 import { Repo } from './repo';
 import { artistGenres, genrePage, makeSources, type Sources } from './discovery/genre';
+import { getListenNext, hidePick, similarArtists, type ListenCtx } from './listen-next';
 import { authorizeUrl, exchangeCode, spotifySource, type Deps, type SpotifyConfig } from './spotify';
 import { artistKey } from '../src/lib/discover';
 
@@ -414,14 +415,33 @@ async function route(req: ApiRequest, ctx: AppContext): Promise<ApiResponse> {
     return json(200, { artists, releases });
   }
 
+  // ---------- listen next ----------
+  const discoverySources = () =>
+    ctx.discovery ??
+    makeSources(
+      { fetch: (u, i) => deps.fetch(u, i), sleep: deps.sleep, now: deps.now },
+      { discogsToken: env.DISCOGS_TOKEN, lastfmKey: env.LASTFM_API_KEY },
+    );
+  const listenCtx = (): ListenCtx => ({ src: discoverySources(), repo, spotify: source, now: deps.now() });
+  if (method === 'GET' && path === '/listen-next') {
+    return json(200, await getListenNext(listenCtx(), { refresh: req.query.get('refresh') === '1' }));
+  }
+  if (method === 'POST' && path === '/listen-next/hide') {
+    const key = (req.body as { key?: string })?.key;
+    if (!key || typeof key !== 'string') throw new HttpError(400, 'key is required');
+    await hidePick(repo, key.slice(0, 300));
+    return json(200, { ok: true });
+  }
+
   // ---------- genre discovery ----------
   if (method === 'GET' && seg[0] === 'discover') {
-    const src =
-      ctx.discovery ??
-      makeSources(
-        { fetch: (u, i) => deps.fetch(u, i), sleep: deps.sleep, now: deps.now },
-        { discogsToken: env.DISCOGS_TOKEN, lastfmKey: env.LASTFM_API_KEY },
-      );
+    const src = discoverySources();
+    if (seg[1] === 'similar') {
+      const name = req.query.get('name')?.trim();
+      if (!name) throw new HttpError(400, 'name is required');
+      if (!src.lastfm) return json(200, { configured: false, artists: [] });
+      return json(200, { configured: true, artists: await similarArtists(listenCtx(), name) });
+    }
     if (seg[1] === 'lastfm-user') {
       // Is Last.fm set up, and is it receiving your plays? (No key material is returned.)
       if (!src.lastfm) return json(200, { configured: false });

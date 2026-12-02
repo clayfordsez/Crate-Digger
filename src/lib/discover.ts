@@ -1,3 +1,4 @@
+import type { GenreListenNext } from './listen';
 /**
  * Shared types and helpers for genre discovery ("Dig into this genre").
  *
@@ -72,6 +73,8 @@ export interface GenrePage {
   newReleases: DiscoveredRelease[];
   /** Sources that failed this time (the page is still useful without them). */
   unavailable: DiscoverSource[];
+  /** Essential albums and songs to press play on (Last.fm). */
+  listenNext?: GenreListenNext;
   fetchedAt: string;
 }
 

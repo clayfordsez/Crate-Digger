@@ -87,3 +87,30 @@ export const IconExternal = (p: SVGProps<SVGSVGElement>) => (
     <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   </svg>
 );
+
+export const IconHeadphones = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+    <rect x="3" y="14" width="4.5" height="6.5" rx="1.6" />
+    <rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6" />
+  </svg>
+);
+
+export const IconPlay = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
+  </svg>
+);
+
+export const IconClose = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base({ strokeWidth: 2.2, ...p })}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </svg>
+);
+
+export const IconShuffle = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M3 7h3.5c4 0 5 10 9 10H21M3 17h3.5c1.6 0 2.7-1.6 3.6-3.6M14 10.6c.9-1.9 2-3.6 3.5-3.6H21" />
+    <path d="m18 4 3 3-3 3M18 14l3 3-3 3" />
+  </svg>
+);

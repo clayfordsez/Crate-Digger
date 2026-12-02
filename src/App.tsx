@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HashRouter, NavLink, Route, Routes } from 'react-router';
-import { IconArchive, IconCrate, IconDial, IconRecord } from './components/icons';
+import { IconArchive, IconCrate, IconDial, IconHeadphones, IconRecord } from './components/icons';
 import { ToastProvider } from './components/Toast';
 import { EmptyState } from './components/States';
 import { currentMode, seedDemo, startCloudSync } from './lib/runtime';
@@ -8,12 +8,14 @@ import { ArtistDetail } from './pages/ArtistDetail';
 import { Crate } from './pages/Crate';
 import { Explored } from './pages/Explored';
 import { Genre } from './pages/Genre';
+import { ListenNext } from './pages/ListenNext';
 import { RecentPlays } from './pages/RecentPlays';
 import { Search } from './pages/Search';
 import { Settings } from './pages/Settings';
 
 const TABS = [
   { to: '/', label: 'Recent', icon: IconRecord, end: true },
+  { to: '/listen', label: 'Listen', icon: IconHeadphones },
   { to: '/crate', label: 'Crate', icon: IconCrate },
   { to: '/explored', label: 'Explored', icon: IconArchive },
   { to: '/settings', label: 'Settings', icon: IconDial },
@@ -66,6 +68,7 @@ export function App() {
           <main>
             <Routes>
               <Route path="/" element={<RecentPlays />} />
+              <Route path="/listen" element={<ListenNext />} />
               <Route path="/crate" element={<Crate />} />
               <Route path="/search" element={<Search />} />
               <Route path="/explored" element={<Explored />} />

@@ -8,6 +8,8 @@ import { pollOnce } from './poll';
 import { Repo } from './repo';
 import { spotifySource } from './spotify';
 import { nodeDeps } from './http';
+import { makeSources } from './discovery/genre';
+import { refreshListenNextIfStale } from './listen-next';
 
 interface JobContext {
   closeWithSuccess: () => void;
@@ -29,6 +31,18 @@ export default async function poller(_jobRequest: unknown, context: JobContext) 
         : null;
     const r = await pollOnce(repo, source);
     console.log('[crate-digger] poll', JSON.stringify(r));
+    // Keep "Listen next" ready so the tab opens instantly. Best effort: never fails the poll.
+    try {
+      const { LASTFM_API_KEY, DISCOGS_TOKEN } = process.env;
+      const src = makeSources(
+        { fetch: nodeDeps.fetch, sleep: nodeDeps.sleep, now: nodeDeps.now },
+        { lastfmKey: LASTFM_API_KEY, discogsToken: DISCOGS_TOKEN },
+      );
+      const rebuilt = await refreshListenNextIfStale({ src, repo, spotify: source, now: Date.now() }, 240_000);
+      if (rebuilt) console.log('[crate-digger] listen-next rebuilt');
+    } catch (e) {
+      console.warn('[crate-digger] listen-next refresh failed', e);
+    }
     await warmApi(PUBLIC_URL);
     if (r.ok) context.closeWithSuccess();
     else context.closeWithFailure();
