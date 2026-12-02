@@ -4,6 +4,7 @@
 #   CATALYST_TOKEN         from `catalyst token:generate` (see SETUP.md)
 #   APP_KEY                your personal app key (32+ random characters)
 #   SPOTIFY_CLIENT_SECRET  from the Spotify developer dashboard
+#   DISCOGS_TOKEN          optional: a Discogs personal access token (adds collector data to genre pages)
 # Repository VARIABLES (… → Variables):
 #   CATALYST_PROJECT_ID, CATALYST_ORG_ID, CATALYST_DC (us|eu|in|au|…)
 #   SPOTIFY_CLIENT_ID, PUBLIC_URL (your project's https://… domain), NOSQL_TABLE (default: cratedigger)
@@ -45,6 +46,7 @@ jobs:
         env:
           APP_KEY: ${{ secrets.APP_KEY }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
           SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
           NOSQL_TABLE: ${{ vars.NOSQL_TABLE || 'cratedigger' }}
@@ -96,3 +98,12 @@ jobs:
           deep=$(curl -sS -o deep.json -w "%{http_code}" -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/health/deep")
           echo "storage self-test: HTTP $deep"; cat deep.json; echo
           grep -q '"ok":true' deep.json || { echo "::error::Storage self-test failed; see the per-check results above."; exit 1; }
+          # Genre discovery check (informational: the music sources being slow shouldn't block a deploy).
+          g=$(curl -sS --max-time 60 -o genre.json -w "%{http_code}" -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/discover/genre?name=dub&country=GB&refresh=1" || true)
+          echo "genre page (dub, UK): HTTP $g"
+          if [ "$g" = "200" ]; then
+            jq -r '"lineage: \(.lineage.title // "none") | essentials: \(.essentials|length) | kindred: \(.kindred|length) | new releases: \(.newReleases|length) | unavailable: \(.unavailable|join(",")) | with collectors: \([.essentials[]|select(.collectors)]|length)"' genre.json
+            jq -r '.essentials[:10][] | "  - \(.name) (\(.reason // ""))"' genre.json
+          else
+            head -c 500 genre.json; echo; echo "::warning::Genre page check failed (HTTP $g)"
+          fi

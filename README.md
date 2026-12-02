@@ -60,7 +60,7 @@ HOW TO WORK
   screen doesn't match what you expected. Ask me to describe the screen or send a screenshot.
 
 SECRETS (strict)
-- CATALYST_TOKEN, APP_KEY and SPOTIFY_CLIENT_SECRET are passwords. Never ask me to paste them
+- CATALYST_TOKEN, APP_KEY, SPOTIFY_CLIENT_SECRET and DISCOGS_TOKEN (optional) are passwords. Never ask me to paste them
   into this chat. Never type them, repeat them or put them anywhere except the GitHub secret
   form. Take me to the right form and let me paste each one myself.
 - APP_KEY: tell me to generate 32+ letters and numbers in my password manager and save it there.
@@ -118,6 +118,20 @@ Then give me a short summary of what we set up, with no passwords.
   notes and status (To Explore → Exploring → Explored → Archived), with search, filters and sorting.
 - **Artist page:** albums, EPs, singles and compilations with artwork and dates, **Listen in
   Spotify**, **Mark heard** per release, notes per release and per artist.
+- **Genre digging:** on an artist's page, **Find their genres**, then pick one, or type any
+  genre under Search. A genre page has four sections:
+  - **Roots & lineage:** where the genre came from and where it led (Wikipedia), with links
+    out to AllMusic and Rate Your Music for deep dives.
+  - **The essentials:** the artists who define it, ranked by how strongly listeners tag them
+    (MusicBrainz), how many people play them (ListenBrainz) and, with a Discogs token, how many
+    collectors own their records.
+  - **Kindred spirits:** artists that fans of the artist you started from also play
+    (ListenBrainz).
+  - **New blood:** releases from the past year.
+  
+  Narrow any page to a country (e.g. dub → UK). Saving an artist from a genre page notes how
+  you found them, e.g. "via dub (United Kingdom) → kindred spirits (from Cheshire Cat)".
+  Pages are cached for 3 days, and the first visit to a genre takes up to ~20 seconds.
 - **Explored:** your discovery history by month, with "Have I dug this artist before?"
 - **Cloud sync:** the server is the source of truth. Offline edits queue locally and sync when
   you're back online; the newest edit wins.
@@ -211,6 +225,9 @@ Catalyst cron (*/15) ─▶ job function "poller" ── stores new plays ──
   and the widget. Spotify credentials never leave the server.
 - **Same origin.** Catalyst serves the web app at `/app/` and the API at `/server/api/`, so
   there's no CORS and only one URL to remember.
+- **Genre discovery** (`server/discovery/`) draws on open sources: Wikipedia, MusicBrainz,
+  ListenBrainz and optionally Discogs. It doesn't use Spotify's recommendations. Results are cached in
+  the same table (`cache/…`), and MusicBrainz calls are spaced one per second as its rules ask.
 - **Hosting cost.** It runs on your Zoho Catalyst project, and the GitHub Actions workflows
   deploy it. There are no paid third-party services.
 

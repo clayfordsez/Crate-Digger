@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router';
 import { Artwork } from '../components/Artwork';
 import { IconBack, IconPlus, IconSearch } from '../components/icons';
 import { EmptyState, ErrorBanner, SkeletonRows } from '../components/States';
+import { GenreInput } from '../components/GenreInput';
 import { useCrateMap, useSaveArtist } from '../components/useCrate';
-import { getSource } from '../lib/runtime';
+import { getCloudApi, getSource } from '../lib/runtime';
 import { STATUS_LABEL, type ArtistInfo } from '../lib/types';
 import { friendlyError } from '../spotify/errors';
 
@@ -118,6 +119,13 @@ export function Search() {
               })}
             </ul>
           )}
+        </>
+      )}
+      {getCloudApi() && (
+        <>
+          <h2 className="section-title">Dig into a genre</h2>
+          <p className="meta">Roots, essentials, kindred spirits and new releases for any genre.</p>
+          <GenreInput />
         </>
       )}
     </div>

@@ -8,7 +8,9 @@ import { AuthRequiredError, RateLimitError, SpotifyError } from '../src/spotify/
 import type { Kv } from './kv';
 import { pollOnce } from './poll';
 import { Repo } from './repo';
+import { artistGenres, genrePage, makeSources, type Sources } from './discovery/genre';
 import { authorizeUrl, exchangeCode, spotifySource, type Deps, type SpotifyConfig } from './spotify';
+import { artistKey } from '../src/lib/discover';
 
 export interface ApiRequest {
   method: string;
@@ -33,6 +35,8 @@ export interface Env {
   PUBLIC_URL?: string;
   /** Extra origins allowed to call the API cross-origin (local dev), comma-separated. */
   ALLOWED_ORIGINS?: string;
+  /** Discogs personal access token (optional): adds collectors' data to genre pages. */
+  DISCOGS_TOKEN?: string;
 }
 
 export interface AppContext {
@@ -41,6 +45,8 @@ export interface AppContext {
   deps: Deps;
   /** Override for tests. */
   source?: MusicSource | null;
+  /** Override for tests: the open music sources behind genre discovery. */
+  discovery?: Sources;
 }
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}): ApiResponse => ({
@@ -145,6 +151,7 @@ export async function addArtist(
   origin: CrateEntry['origin'],
   discovery: Discovery | undefined,
   now: Date,
+  via?: string,
 ): Promise<{ result: 'added' | 'exists'; entry: CrateEntry }> {
   const existing = await repo.getCrate(artist.id);
   if (existing) return { result: 'exists', entry: existing };
@@ -165,6 +172,7 @@ export async function addArtist(
     notes: '',
     origin,
     discovery,
+    ...(via ? { via } : {}),
     addedAt: ts,
     updatedAt: ts,
     statusChangedAt: ts,
@@ -400,6 +408,54 @@ async function route(req: ApiRequest, ctx: AppContext): Promise<ApiResponse> {
       }
     }
     return json(200, { artists, releases });
+  }
+
+  // ---------- genre discovery ----------
+  if (method === 'GET' && seg[0] === 'discover') {
+    const src = ctx.discovery ?? makeSources({ fetch: (u, i) => deps.fetch(u, i), sleep: deps.sleep, now: deps.now }, { discogsToken: env.DISCOGS_TOKEN });
+    if (seg[1] === 'artist-genres') {
+      const name = req.query.get('name')?.trim();
+      if (!name) throw new HttpError(400, 'name is required');
+      const spotifyId = req.query.get('spotifyId') || undefined;
+      const known = spotifyId ? (await repo.getCrate(spotifyId))?.genres : undefined;
+      return json(200, await artistGenres(src, repo, { spotifyId, name, knownGenres: known }, deps.now()));
+    }
+    if (seg[1] === 'genre') {
+      const genre = req.query.get('name')?.trim();
+      if (!genre) throw new HttpError(400, 'name is required');
+      const page = await genrePage(
+        src,
+        repo,
+        {
+          genre,
+          country: req.query.get('country') || undefined,
+          fromMbid: req.query.get('fromMbid') || undefined,
+          fromName: req.query.get('fromName') || undefined,
+          refresh: req.query.get('refresh') === '1',
+        },
+        deps.now(),
+      );
+      return json(200, page);
+    }
+  }
+
+  if (method === 'POST' && path === '/discover/add') {
+    if (!source) throw new HttpError(500, 'Spotify is not configured on the server.');
+    const b = req.body as { name?: string; mbid?: string; spotifyId?: string; via?: string };
+    const name = b?.name?.trim();
+    if (!name) throw new HttpError(400, 'name is required');
+    let spotifyId = b.spotifyId;
+    if (!spotifyId && b.mbid) {
+      const src = ctx.discovery ?? makeSources({ fetch: (u, i) => deps.fetch(u, i), sleep: deps.sleep, now: deps.now }, {});
+      spotifyId = (await src.mb.artist(b.mbid).catch(() => null))?.spotifyId;
+    }
+    if (!spotifyId) {
+      const hits = await source.searchArtists(name);
+      spotifyId = hits.find((a) => artistKey(a.name) === artistKey(name))?.id;
+    }
+    if (!spotifyId) throw new HttpError(404, `Couldn't find ${name} on Spotify.`);
+    const r = await addArtist(repo, source, { id: spotifyId, name }, 'genre', undefined, now, b.via?.slice(0, 200));
+    return json(200, r);
   }
 
   // ---------- Spotify catalogue proxies ----------

@@ -90,7 +90,7 @@ export interface Discovery {
   playedAt?: string;
 }
 
-export type Origin = 'history' | 'now_playing' | 'search' | 'widget';
+export type Origin = 'history' | 'now_playing' | 'search' | 'widget' | 'genre';
 
 /** An artist saved to the Crate. Primary key: artistId (guarantees no duplicates). */
 export interface CrateEntry {
@@ -103,6 +103,8 @@ export interface CrateEntry {
   notes: string;
   origin: Origin;
   discovery?: Discovery;
+  /** How it was found through genre discovery, e.g. "via UK dub → essentials (from Kingston Express)". */
+  via?: string;
   addedAt: string;
   updatedAt: string;
   statusChangedAt: string;

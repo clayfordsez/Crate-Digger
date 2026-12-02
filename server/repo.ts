@@ -90,6 +90,14 @@ export class Repo {
     return this.putJson('rel', r.key, r);
   }
 
+  // ---- discovery cache ----
+  getCache<T>(key: string) {
+    return this.getJson<T>('cache', key);
+  }
+  putCache(key: string, v: unknown) {
+    return this.putJson('cache', key, v);
+  }
+
   // ---- plays ----
   async putPlays(plays: Play[]) {
     for (const p of plays) await this.putJson(`play#${monthOf(p.playedAt)}`, p.playedAt, p);

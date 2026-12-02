@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Artwork } from '../components/Artwork';
+import { DigGenres } from '../components/DigGenres';
 import { IconBack, IconCheck, IconExternal, IconPlus, IconRefresh } from '../components/icons';
 import { StatusPicker } from '../components/Status';
 import { ErrorBanner, SkeletonRows } from '../components/States';
@@ -156,6 +157,15 @@ export function ArtistDetail() {
         </div>
       )}
 
+      {entry?.via && !entry.discovery && (
+        <>
+          <h2 className="section-title">How you found them</h2>
+          <p className="meta">
+            Dug {formatDate(entry.addedAt)} {entry.via}
+          </p>
+        </>
+      )}
+
       {entry?.discovery && (
         <>
           <h2 className="section-title">How you found them</h2>
@@ -185,6 +195,8 @@ export function ArtistDetail() {
           />
         </>
       )}
+
+      <DigGenres artistId={id} name={data?.artist.name ?? entry?.name ?? ''} />
 
       <h2 className="section-title">Discography</h2>
       {mainReleases > 0 && (

@@ -10,6 +10,7 @@ You'll collect these values along the way:
 | `CATALYST_TOKEN` | GitHub secret | **yes** |
 | `APP_KEY` | GitHub secret, and typed once into the app | **yes** |
 | `SPOTIFY_CLIENT_SECRET` | GitHub secret | **yes** |
+| `DISCOGS_TOKEN` (optional) | GitHub secret | **yes** |
 | `CATALYST_PROJECT_ID`, `CATALYST_ORG_ID`, `CATALYST_DC` | GitHub variables | no |
 | `SPOTIFY_CLIENT_ID`, `PUBLIC_URL`, `NOSQL_TABLE` | GitHub variables | no |
 
@@ -107,6 +108,10 @@ In the GitHub repo, go to **Settings → Secrets and variables → Actions**.
   password your phone and widget use to talk to your backend. GitHub never shows a secret again,
   so if you're unsure what you saved, generate a new one, **Update** the secret, and redeploy.
 - `SPOTIFY_CLIENT_SECRET`: from step 4.
+- `DISCOGS_TOKEN` (optional): makes genre pages smarter by adding what record collectors own and
+  buy. Sign in at discogs.com (a free account is fine), open **Settings → Developers**, click
+  **Generate new token**, and paste it here. Without it, genre pages still work using Wikipedia,
+  MusicBrainz and ListenBrainz.
 
 **Variables** tab:
 - `CATALYST_PROJECT_ID`, `CATALYST_ORG_ID`, `CATALYST_DC`: from step 1.

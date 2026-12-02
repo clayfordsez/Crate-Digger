@@ -1253,3 +1253,63 @@ label.label {
   text-transform: uppercase;
   color: var(--muted);
 }
+
+/* ---------- Genre digging ---------- */
+
+.chips.wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+a.chip {
+  text-decoration: none;
+}
+
+.genre-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.section-hint {
+  margin: -4px 0 8px;
+}
+
+.lineage-summary {
+  margin: 0 0 12px;
+  line-height: 1.5;
+  color: var(--cream-dim);
+}
+
+.lineage-group {
+  margin-bottom: 10px;
+}
+
+.lineage-group .hint-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.dig-row {
+  min-height: 0;
+}
+
+.dig-row .reason {
+  font-style: italic;
+}
+
+.dig-links {
+  display: flex;
+  gap: 14px;
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+
+.dig-links a {
+  color: var(--amber);
+}

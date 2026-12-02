@@ -7,6 +7,7 @@ import { currentMode, seedDemo, startCloudSync } from './lib/runtime';
 import { ArtistDetail } from './pages/ArtistDetail';
 import { Crate } from './pages/Crate';
 import { Explored } from './pages/Explored';
+import { Genre } from './pages/Genre';
 import { RecentPlays } from './pages/RecentPlays';
 import { Search } from './pages/Search';
 import { Settings } from './pages/Settings';
@@ -70,6 +71,7 @@ export function App() {
               <Route path="/explored" element={<Explored />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/artist/:id" element={<ArtistDetail />} />
+              <Route path="/genre/:name" element={<Genre />} />
               <Route path="*" element={<EmptyState title="Wrong groove">That page doesn’t exist.</EmptyState>} />
             </Routes>
           </main>

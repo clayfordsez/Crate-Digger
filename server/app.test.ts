@@ -250,3 +250,47 @@ describe('misc', () => {
     expect((await call('GET', '/nope')).status).toBe(404);
   });
 });
+
+describe('genre discovery API', () => {
+  const discovery = (spotifyId?: string) =>
+    ({
+      mb: {
+        artist: vi.fn(async () => ({ id: 'mb1', name: 'Jah Shaka', spotifyId })),
+        artistBySpotifyId: vi.fn(async () => null),
+        artistByName: vi.fn(async () => ({ id: 'mb1', name: 'Jah Shaka', country: 'GB', tags: [{ name: 'dub', count: 3 }, { name: 'british', count: 2 }] })),
+      },
+    }) as unknown as AppContext['discovery'];
+
+  it('adds a discovered artist via its MusicBrainz Spotify link, noting how it was found', async () => {
+    const { call, repo } = setup({ discovery: discovery('sp-shaka') });
+    const r = await call('POST', '/discover/add', { name: 'Jah Shaka', mbid: 'mb1', via: 'via dub → essentials' });
+    expect(r.status).toBe(200);
+    const e = await repo.getCrate('sp-shaka');
+    expect(e?.origin).toBe('genre');
+    expect(e?.via).toBe('via dub → essentials');
+  });
+
+  it('falls back to an exact-name Spotify search, and says when nothing matches', async () => {
+    const search = vi.fn(async () => [
+      { id: 'wrong', name: 'Jah Shaka Tribute', spotifyUrl: '' },
+      { id: 'sp-ok', name: 'Jah  shaka', spotifyUrl: '' },
+    ]);
+    const { call, repo } = setup({ discovery: discovery(undefined), source: fakeSource({ searchArtists: search }) });
+    expect((await call('POST', '/discover/add', { name: 'Jah Shaka', mbid: 'mb1' })).status).toBe(200);
+    expect(await repo.getCrate('sp-ok')).not.toBeNull();
+    const miss = await call('POST', '/discover/add', { name: 'Nobody Known' });
+    expect(miss.status).toBe(404);
+    expect((miss.body as { error: string }).error).toContain('Nobody Known');
+  });
+
+  it("lists an artist's genres, keeping real genres and adding Spotify's", async () => {
+    const { call, repo } = setup({ discovery: discovery() });
+    await repo.putCrate({ artistId: 'sp1', name: 'Jah Shaka', spotifyUrl: '', genres: ['UK Dub'], status: 'to_explore', notes: '', origin: 'search', addedAt: '', updatedAt: '', statusChangedAt: '' });
+    const r = await call('GET', '/discover/artist-genres?name=Jah%20Shaka&spotifyId=sp1');
+    expect(r.body).toEqual({
+      artist: { mbid: 'mb1', name: 'Jah Shaka', country: 'GB' },
+      genres: [{ name: 'dub', votes: 3 }, { name: 'uk dub', votes: 0 }],
+    });
+    expect((await call('GET', '/discover/genre')).status).toBe(400);
+  });
+});

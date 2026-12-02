@@ -6,6 +6,7 @@
  *   pk "rel"            sk `${artistId}:${relId}` → ReleaseProgress
  *   pk "play#YYYY-MM"   sk playedAt (ISO)        → Play
  *   pk "config"         sk "spotify" | "stats"   → tokens / poll stats
+ *   pk "cache"          sk "genre:…" | "artist:…" → genre discovery results (refreshed after days)
  */
 export interface KvItem {
   pk: string;

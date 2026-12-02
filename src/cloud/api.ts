@@ -1,3 +1,4 @@
+import type { ArtistGenres, GenrePage } from '../lib/discover';
 import type { Backup } from '../lib/backup';
 import type { ArtistInfo, CrateEntry, NowPlaying, Play, Release, ReleaseProgress } from '../lib/types';
 import { AuthRequiredError, NetworkError, RateLimitError, SpotifyError } from '../spotify/errors';
@@ -39,6 +40,8 @@ export interface TagResult {
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
+/** Genre discovery talks to several outside sources and can take ~15 s on a first visit. */
+const DISCOVERY_TIMEOUT_MS = 75_000;
 /** First try is short: a cold Catalyst function often answers a retry faster than it finishes waking. */
 const FIRST_TRY_TIMEOUT_MS = 12_000;
 /** Requests that are safe to send twice. */
@@ -56,7 +59,8 @@ export class CloudApi {
     this.fetchFn = fetchFn;
   }
 
-  private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async req<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
+    if (timeoutMs) return this.attempt<T>(method, path, body, timeoutMs);
     if (!RETRYABLE(method, path)) return this.attempt<T>(method, path, body, REQUEST_TIMEOUT_MS);
     try {
       return await this.attempt<T>(method, path, body, FIRST_TRY_TIMEOUT_MS);
@@ -130,4 +134,21 @@ export class CloudApi {
     (await this.req<{ artist: ArtistInfo }>('GET', `/artists/${encodeURIComponent(id)}`)).artist;
   releases = async (id: string) =>
     (await this.req<{ releases: Release[] }>('GET', `/artists/${encodeURIComponent(id)}/releases`)).releases;
+
+  // ---- genre discovery ----
+  artistGenres = (name: string, spotifyId?: string) => {
+    const p = new URLSearchParams({ name });
+    if (spotifyId) p.set('spotifyId', spotifyId);
+    return this.req<ArtistGenres>('GET', `/discover/artist-genres?${p}`, undefined, DISCOVERY_TIMEOUT_MS);
+  };
+  genrePage = (q: { name: string; country?: string; fromMbid?: string; fromName?: string; refresh?: boolean }) => {
+    const p = new URLSearchParams({ name: q.name });
+    if (q.country) p.set('country', q.country);
+    if (q.fromMbid) p.set('fromMbid', q.fromMbid);
+    if (q.fromName) p.set('fromName', q.fromName);
+    if (q.refresh) p.set('refresh', '1');
+    return this.req<GenrePage>('GET', `/discover/genre?${p}`, undefined, DISCOVERY_TIMEOUT_MS);
+  };
+  discoverAdd = (b: { name: string; mbid?: string; spotifyId?: string; via?: string }) =>
+    this.req<{ result: 'added' | 'exists'; entry: CrateEntry }>('POST', '/discover/add', b);
 }
