@@ -1407,3 +1407,36 @@ a.chip {
   display: inline-block;
   margin: 10px 0 2px;
 }
+
+/* ---- Lite setup ---- */
+.steps {
+  padding-left: 1.3em;
+  margin: 12px 0;
+}
+.steps > li {
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+.steps .button-row {
+  margin-top: 8px;
+}
+.copy-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.copy-row code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-soft);
+  font-size: 0.85em;
+}
+.copy-row .field {
+  flex: 1;
+  min-width: 0;
+}

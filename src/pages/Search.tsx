@@ -5,7 +5,7 @@ import { IconBack, IconPlus, IconSearch } from '../components/icons';
 import { EmptyState, ErrorBanner, SkeletonRows } from '../components/States';
 import { GenreInput } from '../components/GenreInput';
 import { useCrateMap, useSaveArtist } from '../components/useCrate';
-import { getCloudApi, getSource } from '../lib/runtime';
+import { getDiscovery, getSource } from '../lib/runtime';
 import { STATUS_LABEL, type ArtistInfo } from '../lib/types';
 import { friendlyError } from '../spotify/errors';
 
@@ -121,7 +121,7 @@ export function Search() {
           )}
         </>
       )}
-      {getCloudApi() && (
+      {getDiscovery() && (
         <>
           <h2 className="section-title">Dig into a genre</h2>
           <p className="meta">Roots, essentials, kindred spirits and new releases for any genre.</p>

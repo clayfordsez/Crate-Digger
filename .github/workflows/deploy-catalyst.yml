@@ -51,6 +51,7 @@ jobs:
           DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_USER: ${{ vars.LASTFM_USER }}
+          LITE_INVITE_CODE: ${{ secrets.LITE_INVITE_CODE }}
           SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
           NOSQL_TABLE: ${{ vars.NOSQL_TABLE || 'cratedigger' }}
@@ -125,4 +126,13 @@ jobs:
           if [ -n "$top" ]; then
             curl -sS --max-time 60 -o mftg.json -H "X-App-Key: $APP_KEY" -G "${{ vars.PUBLIC_URL }}/server/api/discover/genre" --data-urlencode "name=$top" --data-urlencode "fromName=My First Time" || true
             jq -r '"\(.genre): essentials \(.essentials|length), kindred \(.kindred|length), new \(.newReleases|length), unavailable: \(.unavailable|join(","))", "kindred: \([.kindred[:12][] | "\(.name) [\(.sources|join("+"))]"] | join(", "))", "essentials: \([.essentials[:12][] | .name] | join(", "))", "listen next albums: \([.listenNext.albums[:5][]? | "\(.artist) – \(.title)"] | join("; "))", "listen next songs: \([.listenNext.tracks[:5][]? | "\(.artist) – \(.title)"] | join("; "))"' mftg.json || head -c 500 mftg.json
+          fi
+          # Crate Digger Lite (the shareable version)
+          curl -fsS -o /dev/null -w "lite app: HTTP %{http_code}\n" "${{ vars.PUBLIC_URL }}/app/lite/" || echo "lite app: not served at /app/lite/"
+          curl -sS --max-time 30 "${{ vars.PUBLIC_URL }}/server/api/lite/config" || true; echo
+          curl -sS -o /dev/null -w "lite without invite: HTTP %{http_code} (403 expected)\n" "${{ vars.PUBLIC_URL }}/server/api/lite/similar?name=Low" || true
+          inv=$(curl -sS --max-time 30 -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/lite/invite" | jq -r '.code // empty' || true)
+          if [ -n "$inv" ]; then
+            curl -sS --max-time 60 -o lsim.json -H "X-Invite-Code: $inv" "${{ vars.PUBLIC_URL }}/server/api/lite/similar?name=My%20First%20Time" || true
+            jq -r '"lite similar (with invite): \([.artists[:5][] | .artist] | join(", "))"' lsim.json || head -c 300 lsim.json
           fi

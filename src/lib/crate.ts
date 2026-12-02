@@ -15,6 +15,8 @@ export interface AddInput {
   artist: Pick<ArtistInfo, 'id' | 'name'> & Partial<ArtistInfo>;
   origin: Origin;
   discovery?: Discovery;
+  /** How it was found through genre discovery. */
+  via?: string;
 }
 
 export function spotifyArtistUrl(id: string) {
@@ -61,6 +63,7 @@ export async function addToCrate(db: CrateDB, input: AddInput, now = new Date())
       notes: '',
       origin: input.origin,
       discovery: input.discovery,
+      ...(input.via ? { via: input.via } : {}),
       addedAt: ts,
       updatedAt: ts,
       statusChangedAt: ts,

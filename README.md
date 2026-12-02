@@ -212,6 +212,16 @@ So Crate Digger uses **recent listening history as the discovery feed**, with a 
 
 ---
 
+## Share with friends (Crate Digger Lite)
+
+Your server also hosts **Crate Digger Lite** at `/app/lite/`, a version for friends that needs no server of their own.
+
+- **You:** open Settings → *Share with friends* → *Show share link*, and send that link to people you trust.
+- **A friend:** opens the link and follows the steps on screen. They make their own free Spotify developer app (Spotify asks that whoever makes it has Premium), add the redirect address shown, and paste its Client ID. Sign-in happens in their browser (PKCE), so no secret is needed.
+- **What stays where:** their crate, plays and hidden picks live only in their browser. Genre digging, similar artists and Listen next run on your server with your Last.fm/Discogs keys. Their Listen next request carries their recent plays and crate, which the server uses for that one answer and doesn't store. Shared public lookups (genres, Last.fm tags) are cached for everyone.
+- **Limits:** Lite only sees plays while it's open, because Spotify keeps just the last 50. It has no sync between devices and no widget.
+- **Invite:** the code comes from your `APP_KEY`. To change it without changing the key, set a `LITE_INVITE_CODE` (8+ characters) in the function's environment.
+
 ## Architecture
 
 ```

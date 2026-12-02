@@ -158,4 +158,6 @@ export class CloudApi {
   // ---- listen next ----
   listenNext = (refresh = false) => this.req<ListenNext>('GET', `/listen-next${refresh ? '?refresh=1' : ''}`, undefined, DISCOVERY_TIMEOUT_MS);
   hidePick = (key: string) => this.req<{ ok: true }>('POST', '/listen-next/hide', { key });
+  /** The invite code for the shareable Lite version. */
+  liteInvite = () => this.req<{ code: string | null }>('GET', '/lite/invite');
 }

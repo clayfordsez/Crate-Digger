@@ -9,7 +9,8 @@ import type { Kv } from './kv';
 import { pollOnce } from './poll';
 import { Repo } from './repo';
 import { artistGenres, genrePage, makeSources, type Sources } from './discovery/genre';
-import { getListenNext, hidePick, similarArtists, type ListenCtx } from './listen-next';
+import { buildListenNext, getListenNext, hidePick, similarArtists, withoutHidden, type ListenCtx } from './listen-next';
+import { inviteCode, inviteOk, liteRepo, loadPayload } from './lite';
 import { authorizeUrl, exchangeCode, spotifySource, type Deps, type SpotifyConfig } from './spotify';
 import { artistKey } from '../src/lib/discover';
 
@@ -42,6 +43,8 @@ export interface Env {
   LASTFM_API_KEY?: string;
   /** Your Last.fm username (optional): for play counts. */
   LASTFM_USER?: string;
+  /** Invite code for Crate Digger Lite (optional; otherwise derived from APP_KEY). */
+  LITE_INVITE_CODE?: string;
 }
 
 export interface AppContext {
@@ -113,7 +116,7 @@ function cors(req: ApiRequest, env: Env): Record<string, string> {
   if (origin && allowed.includes(origin)) {
     return {
       'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Headers': 'X-App-Key, Authorization, Content-Type',
+      'Access-Control-Allow-Headers': 'X-App-Key, X-Invite-Code, Authorization, Content-Type',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       Vary: 'Origin',
     };
@@ -215,6 +218,12 @@ async function route(req: ApiRequest, ctx: AppContext): Promise<ApiResponse> {
   const source = ctx.source !== undefined ? ctx.source : cfg ? spotifySource(cfg, repo, deps) : null;
   const now = new Date(deps.now());
   const seg = path.split('/').filter(Boolean).map(decodeURIComponent);
+  const discoverySources = () =>
+    ctx.discovery ??
+    makeSources(
+      { fetch: (u, i) => deps.fetch(u, i), sleep: deps.sleep, now: deps.now },
+      { discogsToken: env.DISCOGS_TOKEN, lastfmKey: env.LASTFM_API_KEY },
+    );
 
   if (method === 'OPTIONS') return { status: 204 };
 
@@ -242,8 +251,58 @@ async function route(req: ApiRequest, ctx: AppContext): Promise<ApiResponse> {
     return redirect(`${appUrl(req, env)}#/settings?spotify=connected`);
   }
 
+  // ---------- Lite: friends' copies, by invite (their data comes with each request) ----------
+  if (seg[0] === 'lite' && seg[1] !== 'invite') {
+    const expected = inviteCode(env);
+    if (method === 'GET' && seg[1] === 'config') return json(200, { enabled: !!expected, lastfm: !!env.LASTFM_API_KEY });
+    if (!inviteOk(req.headers['x-invite-code'], expected)) {
+      throw new HttpError(403, 'This invite isn’t valid. Ask whoever shared Crate Digger with you for a new link.');
+    }
+    const lrepo = liteRepo(ctx.kv);
+    const src = discoverySources();
+    const q = (k: string) => req.query.get(k)?.trim() || undefined;
+    if (method === 'GET' && seg[1] === 'artist-genres') {
+      const name = q('name');
+      if (!name) throw new HttpError(400, 'name is required');
+      const known = q('known')?.split('|').slice(0, 20);
+      return json(200, await artistGenres(src, lrepo, { spotifyId: q('spotifyId'), name, knownGenres: known }, deps.now()));
+    }
+    if (method === 'GET' && seg[1] === 'genre') {
+      const genre = q('name');
+      if (!genre) throw new HttpError(400, 'name is required');
+      const page = await genrePage(
+        src,
+        lrepo,
+        { genre, country: q('country'), fromMbid: q('fromMbid'), fromName: q('fromName'), refresh: q('refresh') === '1' },
+        deps.now(),
+      );
+      return json(200, page);
+    }
+    if (method === 'GET' && seg[1] === 'similar') {
+      const name = q('name');
+      if (!name) throw new HttpError(400, 'name is required');
+      if (!src.lastfm) return json(200, { configured: false, artists: [] });
+      return json(200, { configured: true, artists: await similarArtists({ src, repo: lrepo, spotify: null, now: deps.now() }, name) });
+    }
+    if (method === 'GET' && seg[1] === 'spotify-id') {
+      const mbid = q('mbid');
+      if (!mbid) throw new HttpError(400, 'mbid is required');
+      return json(200, { spotifyId: (await src.mb.artist(mbid).catch(() => null))?.spotifyId ?? null });
+    }
+    if (method === 'POST' && seg[1] === 'listen-next') {
+      const { spotify, hidden } = await loadPayload(lrepo, req.body);
+      const model = await buildListenNext({ src, repo: lrepo, spotify, now: deps.now() }, 22_000);
+      return json(200, withoutHidden(model, hidden));
+    }
+    throw new HttpError(404, 'Not found');
+  }
+
   // ---------- everything else needs the app key ----------
   requireAuth(req, env);
+
+  if (method === 'GET' && path === '/lite/invite') {
+    return json(200, { code: inviteCode(env) });
+  }
 
   if (method === 'GET' && path === '/status') {
     const tokens = await repo.getTokens();
@@ -416,12 +475,6 @@ async function route(req: ApiRequest, ctx: AppContext): Promise<ApiResponse> {
   }
 
   // ---------- listen next ----------
-  const discoverySources = () =>
-    ctx.discovery ??
-    makeSources(
-      { fetch: (u, i) => deps.fetch(u, i), sleep: deps.sleep, now: deps.now },
-      { discogsToken: env.DISCOGS_TOKEN, lastfmKey: env.LASTFM_API_KEY },
-    );
   const listenCtx = (): ListenCtx => ({ src: discoverySources(), repo, spotify: source, now: deps.now() });
   if (method === 'GET' && path === '/listen-next') {
     return json(200, await getListenNext(listenCtx(), { refresh: req.query.get('refresh') === '1' }));

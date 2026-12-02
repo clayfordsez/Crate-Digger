@@ -9,7 +9,8 @@ import { exportBackup, importBackup, parseBackup } from '../lib/backup';
 import { db } from '../lib/db';
 import { relativeTime, formatDate } from '../lib/format';
 import { currentMode, getCloudApi, onSyncState, requestSync } from '../lib/runtime';
-import { getAppKey, getBackendUrl, isDemoMode, setAppKey, setBackendUrl, setDemoMode, widgetPairingLink } from '../lib/settings';
+import { LiteSetup, SharePanel } from '../lite/LiteSetup';
+import { IS_LITE, getAppKey, getBackendUrl, isDemoMode, setAppKey, setBackendUrl, setDemoMode, widgetPairingLink } from '../lib/settings';
 import { friendlyError } from '../spotify/errors';
 
 const APK_URL = import.meta.env.VITE_APK_URL as string | undefined;
@@ -96,7 +97,9 @@ export function Settings() {
         />
       )}
 
-      {!demo && (mode === 'cloud' ? <CloudPanel /> : <PairPanel />)}
+      {!demo && (IS_LITE ? <LiteSetup /> : mode === 'cloud' ? <CloudPanel /> : <PairPanel />)}
+
+      {mode === 'cloud' && <SharePanel getCode={() => getCloudApi()!.liteInvite()} />}
 
       {mode === 'cloud' && (
         <section className="panel" aria-labelledby="widget-h">
@@ -133,7 +136,9 @@ export function Settings() {
         <p>
           {mode === 'cloud'
             ? 'Your crate and full listening history live in your Zoho Catalyst project. This device keeps a copy for offline use.'
-            : demo
+            : mode === 'lite' || (IS_LITE && !demo)
+              ? 'Your crate and listening history live only in this browser. Export a backup now and then, and before switching phones.'
+              : demo
               ? 'Demo data lives only on this device.'
               : 'Not connected to a backend: data lives only on this device.'}
         </p>
@@ -182,7 +187,11 @@ export function Settings() {
       <section className="panel" aria-labelledby="lim-h">
         <h2 id="lim-h">What Spotify allows</h2>
         <ul className="limitations">
-          <li>Spotify only exposes your last 50 plays. The backend checks every 15 minutes and keeps everything it sees.</li>
+          <li>
+            {IS_LITE
+              ? 'Spotify only exposes your last 50 plays. Crate Digger saves them whenever it’s open, so open it every day or so to keep your history complete.'
+              : 'Spotify only exposes your last 50 plays. The backend checks every 15 minutes and keeps everything it sees.'}
+          </li>
           <li>Spotify doesn’t mark autoplay. “Off-album” is a hint based on where a track was played from.</li>
           <li>Personal (Development Mode) apps: up to 5 allow-listed users, Premium owner, 10 search results.</li>
           <li>Related artists, top tracks, genres and follower counts aren’t available to personal apps.</li>

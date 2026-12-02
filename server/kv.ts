@@ -59,3 +59,36 @@ export class MemoryKv implements Kv {
     return keys.map((sk) => ({ pk, sk, json: part.get(sk)! }));
   }
 }
+
+/**
+ * Two stores behind one interface: records for which `shared(pk, sk)` is true go to `shared`
+ * (e.g. the real table's public-data cache), everything else to `local`. Lite requests use it
+ * so a friend's plays and crate stay in memory for that one request, while artist/genre
+ * lookups still benefit from (and fill) the shared cache.
+ */
+export class SplitKv implements Kv {
+  private readonly local: Kv;
+  private readonly shared: Kv;
+  private readonly isShared: (pk: string, sk?: string) => boolean;
+  constructor(local: Kv, shared: Kv, isShared: (pk: string, sk?: string) => boolean) {
+    this.local = local;
+    this.shared = shared;
+    this.isShared = isShared;
+  }
+  private pick(pk: string, sk?: string) {
+    return this.isShared(pk, sk) ? this.shared : this.local;
+  }
+  get(pk: string, sk: string) {
+    return this.pick(pk, sk).get(pk, sk);
+  }
+  put(pk: string, sk: string, json: string) {
+    return this.pick(pk, sk).put(pk, sk, json);
+  }
+  delete(pk: string, sk: string) {
+    return this.pick(pk, sk).delete(pk, sk);
+  }
+  query(pk: string, opts?: QueryOptions) {
+    // Queries list a person's own records (plays, crate, releases): never the shared cache.
+    return this.local.query(pk, opts);
+  }
+}

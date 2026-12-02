@@ -19,7 +19,7 @@ import {
   type GenrePage,
 } from '../lib/discover';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getCloudApi } from '../lib/runtime';
+import { getDiscovery } from '../lib/runtime';
 import type { CrateEntry } from '../lib/types';
 import { friendlyError } from '../spotify/errors';
 
@@ -33,7 +33,7 @@ export function Genre() {
   const fromMbid = params.get('fromMbid') ?? undefined;
   const fromName = params.get('fromName') ?? undefined;
   const navigate = useNavigate();
-  const api = getCloudApi();
+  const api = getDiscovery();
 
   const [page, setPage] = useState<GenrePage | null>(null);
   const [error, setError] = useState<unknown>(null);

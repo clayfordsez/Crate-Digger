@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { db } from '../lib/db';
 import { artistKey } from '../lib/discover';
 import type { Pick } from '../lib/listen';
-import { getCloudApi } from '../lib/runtime';
+import { getDiscovery } from '../lib/runtime';
 import type { CrateEntry } from '../lib/types';
 import { friendlyError } from '../spotify/errors';
 import { PickList } from './Picks';
@@ -11,7 +11,7 @@ import { ErrorBanner, SkeletonRows } from './States';
 
 /** Artist page "Listen next": Last.fm's similar artists, each with an album to start on. */
 export function SimilarArtists({ name }: { name: string }) {
-  const api = getCloudApi();
+  const api = getDiscovery();
   const [picks, setPicks] = useState<Pick[] | null>(null);
   const [configured, setConfigured] = useState(true);
   const [error, setError] = useState<unknown>(null);

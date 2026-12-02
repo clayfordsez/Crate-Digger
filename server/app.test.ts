@@ -294,3 +294,75 @@ describe('genre discovery API', () => {
     expect((await call('GET', '/discover/genre')).status).toBe(400);
   });
 });
+
+describe('Crate Digger Lite (friends, by invite)', () => {
+  const discovery = () =>
+    ({
+      mb: {
+        artist: vi.fn(async () => ({ id: 'mb1', name: 'Jah Shaka', spotifyId: 'sp-shaka' })),
+        artistBySpotifyId: vi.fn(async () => null),
+        artistByName: vi.fn(async () => ({ id: 'mb1', name: 'Jah Shaka', country: 'GB', tags: [{ name: 'dub', count: 3 }] })),
+        newReleaseGroups: vi.fn(async () => []),
+        tagArtists: vi.fn(async () => []),
+      },
+    }) as unknown as AppContext['discovery'];
+  const friend = { authorization: '' };
+
+  it('derives a stable invite from APP_KEY and shows it only to the owner', async () => {
+    const { call } = setup();
+    const r = await call('GET', '/lite/invite');
+    const code = (r.body as { code: string }).code;
+    expect(code).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    expect(code).not.toContain(KEY.slice(0, 8));
+    expect((await call('GET', '/lite/invite')).body).toEqual({ code });
+    expect((await call('GET', '/lite/invite', undefined, friend)).status).toBe(401);
+  });
+
+  it('answers config publicly but gates discovery behind the invite', async () => {
+    const { call } = setup({ discovery: discovery() });
+    const code = ((await call('GET', '/lite/invite')).body as { code: string }).code;
+    expect((await call('GET', '/lite/config', undefined, friend)).body).toEqual({ enabled: true, lastfm: false });
+    expect((await call('GET', '/lite/artist-genres?name=Jah%20Shaka', undefined, friend)).status).toBe(403);
+    expect((await call('GET', '/lite/artist-genres?name=Jah%20Shaka', undefined, { ...friend, 'x-invite-code': 'wrong-code-12345' })).status).toBe(403);
+    const ok = await call('GET', '/lite/artist-genres?name=Jah%20Shaka&known=uk%20dub', undefined, { ...friend, 'x-invite-code': code });
+    expect(ok.status).toBe(200);
+    expect((ok.body as { genres: { name: string }[] }).genres.map((g) => g.name)).toEqual(['dub', 'uk dub']);
+    expect((await call('GET', '/lite/spotify-id?mbid=mb1', undefined, { ...friend, 'x-invite-code': code })).body).toEqual({ spotifyId: 'sp-shaka' });
+  });
+
+  it('uses LITE_INVITE_CODE when set', async () => {
+    const { call, ctx } = setup({ discovery: discovery() });
+    ctx.env.LITE_INVITE_CODE = 'friends-only-2026';
+    expect((await call('GET', '/lite/invite')).body).toEqual({ code: 'friends-only-2026' });
+    expect((await call('GET', '/lite/spotify-id?mbid=mb1', undefined, { ...friend, 'x-invite-code': 'friends-only-2026' })).status).toBe(200);
+  });
+
+  it("builds Listen next from the friend's own data without storing it", async () => {
+    const { call, kv } = setup({ discovery: discovery() });
+    const code = ((await call('GET', '/lite/invite')).body as { code: string }).code;
+    const crate: CrateEntry[] = [
+      { artistId: 'f1', name: 'Friend Band', spotifyUrl: '', status: 'exploring', notes: '', origin: 'search', addedAt: '2026-11-01T00:00:00Z', updatedAt: '', statusChangedAt: '2026-11-02T00:00:00Z' },
+    ];
+    const r = await call(
+      'POST',
+      '/lite/listen-next',
+      {
+        plays: [play('2026-11-29T10:00:00Z', 'f1')],
+        crate,
+        releases: [],
+        discographies: { f1: [{ id: 'alb1', name: 'First LP', kind: 'album', releaseDate: '2020-01-01', totalTracks: 9, spotifyUrl: '' }] },
+        hidden: [],
+      },
+      { ...friend, 'x-invite-code': code },
+    );
+    expect(r.status).toBe(200);
+    const model = r.body as { sections: { id: string; picks: { title?: string }[] }[] };
+    expect(model.sections.find((s) => s.id === 'pickup')?.picks[0]?.title).toBe('First LP');
+    // Nothing personal was written to the owner's store.
+    expect(await new Repo(kv).getCrate('f1')).toBeNull();
+    const stored = JSON.stringify([...kv.data].map(([pk, m]) => [pk, [...m]]));
+    expect(stored).not.toContain('Friend Band');
+    expect(stored).not.toContain('releases:f1');
+    expect(stored).not.toContain('2026-11-29T10:00:00Z');
+  });
+});

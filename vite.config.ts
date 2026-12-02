@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // BASE_PATH lets the app live under a sub-path (e.g. GitHub Pages project sites: "/crate-digger/").
 const base = process.env.BASE_PATH ?? '/';
+// VITE_LITE=1 builds Crate Digger Lite, the shareable version (served at /app/lite/ next to the full app).
+const lite = process.env.VITE_LITE === '1';
 
 export default defineConfig({
   base,
@@ -14,8 +16,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Crate Digger',
-        short_name: 'Crate Digger',
+        name: lite ? 'Crate Digger Lite' : 'Crate Digger',
+        short_name: lite ? 'Crate Digger' : 'Crate Digger',
         description: 'Discover now. Dig deeper later.',
         theme_color: '#1c1b19',
         background_color: '#1c1b19',
@@ -35,6 +37,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The full app's worker must leave Lite (a separate app under /app/lite/) alone.
+        navigateFallbackDenylist: lite ? [] : [/\/lite\//],
         // Never cache Spotify API traffic; album art is cached opportunistically.
         runtimeCaching: [
           {

@@ -3,7 +3,9 @@ import { HashRouter, NavLink, Route, Routes } from 'react-router';
 import { IconArchive, IconCrate, IconDial, IconHeadphones, IconRecord } from './components/icons';
 import { ToastProvider } from './components/Toast';
 import { EmptyState } from './components/States';
-import { currentMode, seedDemo, startCloudSync } from './lib/runtime';
+import { bootLite } from './lite/auth';
+import { currentMode, seedDemo, startCloudSync, startLitePolling } from './lib/runtime';
+import { IS_LITE } from './lib/settings';
 import { ArtistDetail } from './pages/ArtistDetail';
 import { Crate } from './pages/Crate';
 import { Explored } from './pages/Explored';
@@ -43,9 +45,11 @@ function useBoot() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     (async () => {
+      if (IS_LITE) await bootLite().catch(() => {});
       const mode = currentMode();
       if (mode === 'demo') await seedDemo().catch(() => {});
       if (mode === 'cloud') startCloudSync();
+      if (mode === 'lite') startLitePolling();
       setReady(true);
     })();
   }, []);

@@ -8,11 +8,12 @@ import { useToast } from '../components/Toast';
 import { db } from '../lib/db';
 import { artistKey } from '../lib/discover';
 import type { ListenNext as Model, Pick } from '../lib/listen';
-import { getCloudApi } from '../lib/runtime';
+import { getDiscovery } from '../lib/runtime';
+import { IS_LITE, storageKey } from '../lib/settings';
 import type { CrateEntry } from '../lib/types';
 import { friendlyError } from '../spotify/errors';
 
-const SAVED_KEY = 'cd.listenNext';
+const SAVED_KEY = storageKey('listenNext');
 const PER_SECTION = 5;
 
 function loadSaved(): Model | null {
@@ -43,7 +44,7 @@ function deal(picks: Pick[], seed: number) {
 }
 
 export function ListenNext() {
-  const api = getCloudApi();
+  const api = getDiscovery();
   const toast = useToast();
   const [model, setModel] = useState<Model | null>(() => loadSaved());
   const [loading, setLoading] = useState(true);
@@ -77,8 +78,10 @@ export function ListenNext() {
   if (!api) {
     return (
       <div className="page">
-        <EmptyState title="Listen next needs your backend" actions={<Link className="btn btn-primary" to="/settings">Open settings</Link>}>
-          Connect this device to your Crate Digger server to get listening suggestions.
+        <EmptyState title={IS_LITE ? 'Listen next needs an invite' : 'Listen next needs your backend'} actions={<Link className="btn btn-primary" to="/settings">Open settings</Link>}>
+          {IS_LITE
+            ? 'Connect Spotify and open the share link you were sent to get listening suggestions.'
+            : 'Connect this device to your Crate Digger server to get listening suggestions.'}
         </EmptyState>
       </div>
     );

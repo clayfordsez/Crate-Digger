@@ -1,6 +1,11 @@
-const KEY_DEMO = 'cd.demo';
+/** Crate Digger Lite (the shareable build): talks to Spotify directly from this device. */
+export const IS_LITE = import.meta.env.VITE_LITE === '1';
+/** Lite shares an origin with the full app, so it keeps its settings under its own prefix. */
+export const storageKey = (name: string) => `${IS_LITE ? 'cdl' : 'cd'}.${name}`;
 
-function safeGet(key: string): string | null {
+const KEY_DEMO = storageKey('demo');
+
+export function safeGet(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -8,7 +13,7 @@ function safeGet(key: string): string | null {
   }
 }
 
-function safeSet(key: string, value: string | null) {
+export function safeSet(key: string, value: string | null) {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
@@ -58,4 +63,24 @@ export function isDemoMode(): boolean {
 
 export function setDemoMode(on: boolean) {
   safeSet(KEY_DEMO, on ? '1' : null);
+}
+
+// ---- Lite ----
+const KEY_CLIENT_ID = storageKey('spotifyClientId');
+const KEY_INVITE = storageKey('invite');
+
+/** The Client ID of the friend's own Spotify developer app. */
+export function getSpotifyClientId(): string {
+  return safeGet(KEY_CLIENT_ID) ?? '';
+}
+export function setSpotifyClientId(id: string) {
+  safeSet(KEY_CLIENT_ID, id.trim() || null);
+}
+
+/** Invite code from the share link: lets this device use the owner's discovery server. */
+export function getInvite(): string {
+  return safeGet(KEY_INVITE) ?? '';
+}
+export function setInvite(code: string) {
+  safeSet(KEY_INVITE, code.trim() || null);
 }

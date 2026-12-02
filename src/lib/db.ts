@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { ArtistCache, CrateEntry, Play, ReleaseProgress } from './types';
-import { isDemoMode } from './settings';
+import { IS_LITE, isDemoMode } from './settings';
 
 /** A local change waiting to be pushed to the cloud backend. */
 export interface OutboxItem {
@@ -31,8 +31,8 @@ export class CrateDB extends Dexie {
   }
 }
 
-export const REAL_DB_NAME = 'crate-digger';
-export const DEMO_DB_NAME = 'crate-digger-demo';
+export const REAL_DB_NAME = IS_LITE ? 'crate-digger-lite' : 'crate-digger';
+export const DEMO_DB_NAME = IS_LITE ? 'crate-digger-lite-demo' : 'crate-digger-demo';
 
 /**
  * Demo mode uses a separate database so mock data never mixes with your real Crate.

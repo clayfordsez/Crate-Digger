@@ -10,6 +10,7 @@ import { db } from '../lib/db';
 import { relativeTime } from '../lib/format';
 import { groupPlays, isOffAlbum, mergePlays, type PlayGroup } from '../lib/plays';
 import { currentMode, getCloudApi, getSource, requestSync } from '../lib/runtime';
+import { IS_LITE } from '../lib/settings';
 import type { CrateEntry, Discovery, NowPlaying, Play } from '../lib/types';
 import { AuthRequiredError, NetworkError, friendlyError } from '../spotify/errors';
 
@@ -128,8 +129,9 @@ export function RecentPlays() {
             </>
           }
         >
-          Connect this device to your Crate Digger backend to turn your listening history into a discovery feed — or take
-          the demo for a spin.
+          {IS_LITE
+            ? 'Connect your Spotify account to turn your listening history into a discovery feed — or take the demo for a spin.'
+            : 'Connect this device to your Crate Digger backend to turn your listening history into a discovery feed — or take the demo for a spin.'}
         </EmptyState>
       </div>
     );

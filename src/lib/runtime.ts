@@ -5,19 +5,40 @@ import { DemoSource } from '../demo/source';
 import { DEMO_ARTISTS, demoArtistInfo, demoPlays, demoReleases } from '../demo/data';
 import { addToCrate, setNotes, setReleaseExplored, setStatus } from './crate';
 import { db, type CrateDB } from './db';
-import { getAppKey, getBackendUrl, isDemoMode } from './settings';
+import { LiteApi } from '../lite/api';
+import { getToken, isSignedIn } from '../lite/auth';
+import { SpotifyClient } from '../spotify/client';
+import { SpotifySource } from '../spotify/source';
+import { mergePlays } from './plays';
+import { IS_LITE, getAppKey, getBackendUrl, getInvite, getSpotifyClientId, isDemoMode } from './settings';
 import type { MusicSource } from './source';
 import type { ArtistCache, ArtistInfo, Release } from './types';
 
-export type Mode = 'demo' | 'cloud' | 'disconnected';
+export type Mode = 'demo' | 'cloud' | 'lite' | 'disconnected';
 
 export function currentMode(): Mode {
   if (isDemoMode()) return 'demo';
+  if (IS_LITE) return getSpotifyClientId() && isSignedIn() ? 'lite' : 'disconnected';
   return getBackendUrl() && getAppKey() ? 'cloud' : 'disconnected';
 }
 
 let cachedApi: CloudApi | null = null;
 let cachedSource: MusicSource | null = null;
+let cachedLite: LiteApi | null = null;
+
+/** Genre digging, similar artists and Listen next: the same calls in the full app and in Lite. */
+export type DiscoveryApi = Pick<CloudApi, 'artistGenres' | 'genrePage' | 'discoverAdd' | 'similarArtists' | 'listenNext' | 'hidePick'>;
+
+/** Discovery for this device, or null when it isn't available (demo mode, not set up, no invite). */
+export function getDiscovery(): DiscoveryApi | null {
+  const mode = currentMode();
+  if (mode === 'cloud') return getCloudApi();
+  if (mode === 'lite' && getInvite()) {
+    cachedLite ??= new LiteApi(getSource()!);
+    return cachedLite;
+  }
+  return null;
+}
 
 /** Client for the cloud backend, or null outside cloud mode. */
 export function getCloudApi(): CloudApi | null {
@@ -32,12 +53,37 @@ export function getSource(): MusicSource | null {
   const mode = currentMode();
   if (mode === 'demo') cachedSource = new DemoSource();
   else if (mode === 'cloud') cachedSource = new CloudSource(getCloudApi()!);
+  else if (mode === 'lite') {
+    cachedSource = new SpotifySource(
+      new SpotifyClient({ fetch: (...a) => globalThis.fetch(...a), getToken, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), maxRetryAfterSec: 10 }),
+    );
+  }
   return cachedSource;
 }
 
 export function resetSource() {
   cachedSource = null;
   cachedApi = null;
+  cachedLite = null;
+}
+
+/**
+ * Lite has no server collecting plays, so this device fetches recent plays itself whenever the app
+ * is open (Spotify only remembers the last 50, so open it now and then to keep history complete).
+ */
+let litePoll: ReturnType<typeof setInterval> | null = null;
+export function startLitePolling(everyMs = 10 * 60_000) {
+  if (litePoll || currentMode() !== 'lite') return;
+  const tick = () => {
+    if (document.visibilityState !== 'visible') return;
+    getSource()
+      ?.getRecentlyPlayed()
+      .then((p) => mergePlays(db, p))
+      .catch(() => {});
+  };
+  tick();
+  litePoll = setInterval(tick, everyMs);
+  document.addEventListener('visibilitychange', tick);
 }
 
 // ---- background sync of the crate with the backend ----

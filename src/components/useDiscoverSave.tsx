@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { removeFromCrate } from '../lib/crate';
 import { db } from '../lib/db';
 import { artistKey } from '../lib/discover';
-import { getCloudApi } from '../lib/runtime';
+import { getDiscovery } from '../lib/runtime';
 import type { CrateEntry } from '../lib/types';
 import { friendlyError } from '../spotify/errors';
 import { IconCheck, IconPlus } from './icons';
@@ -12,7 +12,7 @@ import { describeExisting } from './useCrate';
 
 /** Save a discovered artist: the server finds them on Spotify and records how you found them. */
 export function useDiscoverSave() {
-  const api = getCloudApi();
+  const api = getDiscovery();
   const toast = useToast();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<Set<string>>(new Set());

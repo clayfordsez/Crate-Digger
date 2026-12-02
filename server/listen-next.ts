@@ -434,7 +434,7 @@ export async function hidePick(repo: Repo, key: string) {
   await repo.putCache(HIDDEN_KEY, [...all].slice(-2000));
 }
 
-function withoutHidden(m: ListenNext, hide: Set<string>): ListenNext {
+export function withoutHidden(m: ListenNext, hide: Set<string>): ListenNext {
   if (!hide.size) return m;
   return { ...m, sections: m.sections.map((s) => ({ ...s, picks: s.picks.filter((p) => !hide.has(p.key) && !hide.has(pickKey('artist', p.artist))) })) };
 }

@@ -2,7 +2,7 @@
 //   catalyst/catalyst.json
 //   catalyst/functions/api     (Advanced I/O function, bundled)
 //   catalyst/functions/poller  (Job function, bundled)
-//   catalyst/client            (the PWA, built with base path /app/)
+//   catalyst/client            (the PWA, built with base path /app/; Lite in client/lite)
 // Then: cd catalyst && catalyst deploy --project <id> --org <org> --token <token>
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
@@ -22,7 +22,7 @@ const fns = [
 // Runtime config. Secrets (APP_KEY, SPOTIFY_CLIENT_SECRET, DISCOGS_TOKEN, LASTFM_API_KEY) are injected at
 // deploy time from GitHub Actions secrets and never committed.
 const env = Object.fromEntries(
-  ['APP_KEY', 'SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'DISCOGS_TOKEN', 'LASTFM_API_KEY', 'LASTFM_USER', 'PUBLIC_URL', 'NOSQL_TABLE', 'ALLOWED_ORIGINS']
+  ['APP_KEY', 'SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'DISCOGS_TOKEN', 'LASTFM_API_KEY', 'LASTFM_USER', 'LITE_INVITE_CODE', 'PUBLIC_URL', 'NOSQL_TABLE', 'ALLOWED_ORIGINS']
     .filter((k) => process.env[k])
     .map((k) => [k, process.env[k]]),
 );
@@ -78,6 +78,10 @@ if (!process.argv.includes('--no-client')) {
     stdio: 'inherit',
     env: { ...process.env, BASE_PATH: '/app/', VITE_CLOUD: '1' },
   });
+  // Crate Digger Lite, the shareable version for friends, at /app/lite/.
+  const liteEnv = { ...process.env, BASE_PATH: '/app/lite/', VITE_LITE: '1' };
+  delete liteEnv.VITE_CLOUD;
+  execSync(`npx vite build --outDir ${join(out, 'client', 'lite')} --emptyOutDir`, { stdio: 'inherit', env: liteEnv });
   writeFileSync(
     join(out, 'client', 'client-package.json'),
     JSON.stringify({ name: 'crate-digger', version: '0.2.0', homepage: 'index.html' }, null, 2),

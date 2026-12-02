@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { SOURCE_LABEL, type ArtistGenres } from "../lib/discover";
-import { getCloudApi } from "../lib/runtime";
+import { getDiscovery } from "../lib/runtime";
 import { friendlyError } from "../spotify/errors";
 import { GenreInput, genrePath } from "./GenreInput";
 import { ErrorBanner } from "./States";
@@ -14,7 +14,7 @@ export function DigGenres({
   artistId: string;
   name: string;
 }) {
-  const api = getCloudApi();
+  const api = getDiscovery();
   const [state, setState] = useState<"idle" | "loading" | "done">("idle");
   const [data, setData] = useState<ArtistGenres | null>(null);
   const [error, setError] = useState<unknown>(null);
