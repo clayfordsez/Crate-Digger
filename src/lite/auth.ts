@@ -21,9 +21,12 @@ interface Tokens {
   expiresAt: number;
 }
 
-/** The address Spotify sends people back to: must be added to their Spotify app exactly. */
+/**
+ * The address Spotify sends people back to: must be added to their Spotify app exactly.
+ * Names index.html because Catalyst only serves a sub-folder's page by its full file name.
+ */
 export function redirectUri() {
-  return `${window.location.origin}${import.meta.env.BASE_URL}`;
+  return `${window.location.origin}${import.meta.env.BASE_URL}index.html`;
 }
 
 function loadTokens(): Tokens | null {

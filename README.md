@@ -214,7 +214,7 @@ So Crate Digger uses **recent listening history as the discovery feed**, with a 
 
 ## Share with friends (Crate Digger Lite)
 
-Your server also hosts **Crate Digger Lite** at `/app/lite/`, a version for friends that needs no server of their own.
+Your server also hosts **Crate Digger Lite** at `/app/lite/index.html`, a version for friends that needs no server of their own.
 
 - **You:** open Settings → *Share with friends* → *Show share link*, and send that link to people you trust.
 - **A friend:** opens the link and follows the steps on screen. They make their own free Spotify developer app (Spotify asks that whoever makes it has Premium), add the redirect address shown, and paste its Client ID. Sign-in happens in their browser (PKCE), so no secret is needed.

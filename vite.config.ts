@@ -24,7 +24,8 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         id: base,
-        start_url: base,
+        // Catalyst serves a sub-folder's page only by its file name.
+        start_url: lite ? `${base}index.html` : base,
         scope: base,
         // Reuse the open app window instead of starting another one.
         launch_handler: { client_mode: ['navigate-existing', 'auto'] },

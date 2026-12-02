@@ -186,7 +186,7 @@ export function SharePanel({ getCode }: { getCode: () => Promise<{ code: string 
   const [error, setError] = useState<unknown>(null);
   const show = () =>
     getCode().then(
-      ({ code }) => (code ? setLink(`${window.location.origin}/app/lite/?invite=${encodeURIComponent(code)}`) : setError(new Error('Sharing needs an APP_KEY of 16+ characters on the server.'))),
+      ({ code }) => (code ? setLink(`${window.location.origin}/app/lite/index.html?invite=${encodeURIComponent(code)}`) : setError(new Error('Sharing needs an APP_KEY of 16+ characters on the server.'))),
       setError,
     );
   return (
