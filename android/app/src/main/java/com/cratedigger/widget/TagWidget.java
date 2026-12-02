@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 import android.widget.RemoteViews;
 
 /**
@@ -68,7 +67,7 @@ public class TagWidget extends AppWidgetProvider {
 
         // Body → open the full app (the installed web app if paired, else setup screen).
         Intent open = Prefs.isPaired(context)
-                ? new Intent(Intent.ACTION_VIEW, Uri.parse(Prefs.appUrl(context)))
+                ? Prefs.openAppIntent(context)
                 : new Intent(context, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent openPi = PendingIntent.getActivity(

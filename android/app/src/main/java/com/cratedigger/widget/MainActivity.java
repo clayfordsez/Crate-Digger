@@ -3,7 +3,6 @@ package com.cratedigger.widget;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -46,7 +45,7 @@ public class MainActivity extends Activity {
             pair(url, key);
         });
         open.setOnClickListener(v -> {
-            if (Prefs.isPaired(this)) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Prefs.appUrl(this))));
+            if (Prefs.isPaired(this)) startActivity(Prefs.openAppIntent(this));
         });
         unpair.setOnClickListener(v -> {
             Prefs.clear(this);

@@ -160,7 +160,9 @@ Catalyst was down for hours), the app tells you in **Settings**.
 2. **Settings** → enter your `APP_KEY` → **Connect**.
 3. **Connect Spotify** → approve the two read-only permissions.
 4. Under **Setup details**, tap **Run storage self-test**. It should say "passed".
-5. Install it: tap **⋮ → Add to Home screen / Install app**.
+5. Install it: tap **⋮ → Install app** (or **Add to Home screen → Install**). Pick *install*, not
+   *create shortcut*: a shortcut opens a new Chrome tab every time. Once it's installed properly,
+   Crate Digger shows up in your phone's app drawer and opens in its own window.
 
 ## 9. Install the widget
 

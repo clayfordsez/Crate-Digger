@@ -1,6 +1,9 @@
 package com.cratedigger.widget;
 
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Browser;
 import android.content.SharedPreferences;
 
 /** Backend URL + app key, stored privately on the device. */
@@ -48,5 +51,17 @@ final class Prefs {
     /** Where tapping the widget body goes: the installed web app (opens in its PWA window if installed). */
     static String appUrl(Context c) {
         return url(c) + "/app/";
+    }
+
+    /**
+     * Opens the web app. If it's installed as an app, Android hands the link to it. Otherwise
+     * Chrome would open a new tab on every tap; tagging the link with our app id makes Chrome
+     * reuse the same tab instead.
+     */
+    static Intent openAppIntent(Context c) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(appUrl(c)));
+        i.putExtra(Browser.EXTRA_APPLICATION_ID, c.getPackageName());
+        i.putExtra(Browser.EXTRA_CREATE_NEW_TAB, false);
+        return i;
     }
 }
