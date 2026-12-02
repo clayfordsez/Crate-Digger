@@ -153,7 +153,7 @@ export async function genrePage(
   const started = Date.now();
   const genre = normalizeGenre(q.genre);
   const country = q.country?.toUpperCase() || undefined;
-  const key = `genre3:${genre}|${country ?? ''}|${q.fromMbid ?? ''}|${q.fromName ? artistKey(q.fromName) : ''}`;
+  const key = `genre4:${genre}|${country ?? ''}|${q.fromMbid ?? ''}|${q.fromName ? artistKey(q.fromName) : ''}`;
   if (!q.refresh) {
     const cached = await repo.getCache<GenrePage>(key);
     if (cached && fresh(cached.fetchedAt, PAGE_TTL, now)) return cached;
