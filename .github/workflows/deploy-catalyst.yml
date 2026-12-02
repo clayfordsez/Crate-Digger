@@ -103,7 +103,7 @@ jobs:
           echo "genre page (dub, UK): HTTP $g"
           if [ "$g" = "200" ]; then
             jq -r '"lineage: \(.lineage.title // "none") | essentials: \(.essentials|length) | kindred: \(.kindred|length) | new releases: \(.newReleases|length) | unavailable: \(.unavailable|join(",")) | with collectors: \([.essentials[]|select(.collectors)]|length)"' genre.json
-            jq -r '.essentials[:10][] | "  - \(.name) (\(.reason // ""))"' genre.json
+            jq -r '.essentials[:15][] | "  - \(.name) (\(.reason // ""))"' genre.json
           else
             head -c 500 genre.json; echo; echo "::warning::Genre page check failed (HTTP $g)"
           fi

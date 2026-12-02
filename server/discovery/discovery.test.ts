@@ -86,7 +86,22 @@ describe('essentials ranking', () => {
     expect(shaka.collectors).toBe(1000);
     expect(shaka.sources).toEqual(['musicbrainz', 'discogs']);
     expect(ranked.find((a) => a.name === 'Iration Steppas')?.sources).toEqual(['discogs']);
+    expect(ranked.findIndex((a) => a.name === 'Iration Steppas')).toBeGreaterThan(ranked.findIndex((a) => a.name === 'Jah Shaka'));
     expect(ranked.some((a) => a.name === 'Various')).toBe(false);
+  });
+
+  it('keeps famous crossover acts below the artists who define the sound', () => {
+    const shaka = artist('Jah Shaka', [['dub', 3], ['roots reggae', 2]]);
+    const ub40 = artist('UB40', [['reggae', 9], ['pop', 5], ['dub', 3]]);
+    const listeners = new Map([[shaka.id, 6000], [ub40.id, 93000]]);
+    const dc: DiscogsResult[] = [
+      { id: 1, type: 'release', title: 'UB40 - Present Arms In Dub', community: { have: 33000 } },
+      { id: 2, type: 'release', title: 'The Clash - Sandinista!', community: { have: 37000 } },
+      { id: 3, type: 'release', title: 'Jah Shaka - Commandments Of Dub', community: { have: 900 } },
+      { id: 4, type: 'release', title: 'Jah Shaka - Dub Symphony', community: { have: 300 } },
+    ];
+    const names = rankEssentials('dub', [ub40, shaka], listeners, dc).map((a) => a.name);
+    expect(names).toEqual(['Jah Shaka', 'UB40', 'The Clash']);
   });
 
   it('lists countries that appear at least twice', () => {

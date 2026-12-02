@@ -185,9 +185,12 @@ export function tagStrength(a: MbArtist, genre: string) {
 }
 
 /**
- * Essentials = artists who strongly *belong* to the genre (tag votes), nudged by how many
- * people listen; plus what collectors own most on Discogs. Both scores are normalized and
- * added, so artists strong in both rise to the top.
+ * Essentials = how much an artist *belongs* to the genre × how much they matter.
+ * - Belonging comes from MusicBrainz tag votes (and how central the tag is for them). Artists
+ *   known only from Discogs belong a little, more if several of their records carry the style.
+ * - Mattering is listeners (ListenBrainz) plus, more gently, collectors (Discogs).
+ * Multiplying (not adding) keeps hugely popular dabblers (a band with one dub album) below the
+ * artists who define the sound.
  */
 export function rankEssentials(
   genre: string,
@@ -195,53 +198,57 @@ export function rankEssentials(
   listeners: Map<string, number>,
   discogs: DiscogsResult[],
 ): DiscoveredArtist[] {
-  const byKey = new Map<string, DiscoveredArtist & { score: number }>();
+  const owned = new Map<string, { name: string; have: number; titles: Set<string> }>();
+  for (const r of discogs) {
+    const { artist, title } = splitTitle(r.title);
+    if (!artist || /^various$/i.test(artist)) continue;
+    const k = artistKey(artist);
+    const cur = owned.get(k) ?? { name: artist, have: 0, titles: new Set<string>() };
+    cur.have += r.community?.have ?? 0;
+    cur.titles.add(title.toLowerCase());
+    owned.set(k, cur);
+  }
 
-  const mbScored = mb.map((a) => {
+  const out: (DiscoveredArtist & { score: number })[] = [];
+  const collectorsNote = (have: number) => `${have.toLocaleString('en')} collectors own their records`;
+  const records = (n: number) => (n >= 2 ? 1.15 : 1); // several records in the style: a real practitioner
+
+  for (const a of mb) {
+    const strength = tagStrength(a, genre);
+    if (!strength) continue;
+    const k = artistKey(a.name);
     const votes = (a.tags ?? []).find((t) => normalizeGenre(t.name) === genre)?.count ?? 0;
     const users = listeners.get(a.id) ?? 0;
-    return { a, votes, users, s: tagStrength(a, genre) * Math.log10(10 + users) * (1 + Math.log2(Math.max(1, votes))) };
-  });
-  const mbMax = Math.max(0, ...mbScored.map((x) => x.s));
-  for (const { a, votes, users, s } of mbScored) {
-    if (!s) continue;
-    byKey.set(artistKey(a.name), {
+    const dc = owned.get(k);
+    owned.delete(k);
+    const belong = strength * (1 + Math.log2(Math.max(1, votes))) * records(dc?.titles.size ?? 0);
+    const matter = Math.log10(10 + users) + 0.5 * Math.log10(1 + (dc?.have ?? 0));
+    out.push({
       name: a.name,
       mbid: a.id,
       country: a.country,
       comment: a.disambiguation || undefined,
       listeners: users || undefined,
-      reason: `Tagged ${genre} by ${votes} ${votes === 1 ? 'person' : 'people'}${users ? ` · ${users.toLocaleString('en')} listeners` : ''}`,
-      sources: ['musicbrainz', ...(users ? (['listenbrainz'] as const) : [])],
-      score: s / (mbMax || 1),
+      collectors: dc?.have || undefined,
+      reason: [
+        `Tagged ${genre} by ${votes} ${votes === 1 ? 'person' : 'people'}`,
+        users ? `${users.toLocaleString('en')} listeners` : null,
+        dc?.have ? collectorsNote(dc.have) : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      sources: ['musicbrainz', ...(users ? (['listenbrainz'] as const) : []), ...(dc ? (['discogs'] as const) : [])],
+      score: belong * matter,
     });
   }
 
-  const owned = new Map<string, { name: string; have: number }>();
-  for (const r of discogs) {
-    const { artist } = splitTitle(r.title);
-    if (!artist || /^various$/i.test(artist)) continue;
-    const k = artistKey(artist);
-    const cur = owned.get(k) ?? { name: artist, have: 0 };
-    cur.have += r.community?.have ?? 0;
-    owned.set(k, cur);
-  }
-  const dcMax = Math.max(0, ...[...owned.values()].map((o) => Math.log10(1 + o.have)));
-  for (const [k, o] of owned) {
-    const s = dcMax ? (0.8 * Math.log10(1 + o.have)) / dcMax : 0;
-    const note = `${o.have.toLocaleString('en')} collectors own their records`;
-    const cur = byKey.get(k);
-    if (cur) {
-      cur.score += s;
-      cur.collectors = o.have;
-      cur.sources.push('discogs');
-      cur.reason = `${cur.reason} · ${note}`;
-    } else {
-      byKey.set(k, { name: o.name, collectors: o.have, reason: note, sources: ['discogs'], score: s });
-    }
+  for (const o of owned.values()) {
+    const belong = 0.3 * Math.min(1, o.titles.size / 3);
+    const matter = 1 + 0.5 * Math.log10(1 + o.have);
+    out.push({ name: o.name, collectors: o.have || undefined, reason: collectorsNote(o.have), sources: ['discogs'], score: belong * matter });
   }
 
-  return [...byKey.values()]
+  return out
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_ESSENTIALS)
     .map(({ score: _score, ...rest }) => rest);
