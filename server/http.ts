@@ -2,8 +2,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ApiRequest, ApiResponse } from './app';
 import type { Deps } from './spotify';
 
+/** Outbound calls (Spotify) give up after this, so a hung upstream can't hang the request. */
+const UPSTREAM_TIMEOUT_MS = 10_000;
+
 export const nodeDeps: Deps = {
-  fetch: (...a) => globalThis.fetch(...a),
+  fetch: (input, init) => globalThis.fetch(input, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), ...init }),
   now: () => Date.now(),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 };

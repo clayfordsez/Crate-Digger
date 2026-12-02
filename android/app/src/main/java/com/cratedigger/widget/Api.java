@@ -31,7 +31,13 @@ final class Api {
     static Result tag(String baseUrl, String key) {
         if (baseUrl.isEmpty() || key.isEmpty()) return new Result(Kind.NOT_PAIRED, "Open the app to pair");
         try {
-            Http r = request("POST", baseUrl + "/server/api/tag", key);
+            Http r;
+            try {
+                r = request("POST", baseUrl + "/server/api/tag", key, FIRST_READ_TIMEOUT_MS);
+            } catch (SocketTimeoutException slow) {
+                // Usually a cold start. Tagging is idempotent (a repeat says "Already dug"), so retry once.
+                r = request("POST", baseUrl + "/server/api/tag", key, RETRY_READ_TIMEOUT_MS);
+            }
             return interpretTag(r.status, r.body);
         } catch (UnknownHostException | SocketTimeoutException e) {
             return new Result(Kind.OFFLINE, "Couldn't reach Crate Digger");
@@ -43,7 +49,7 @@ final class Api {
     /** GET /server/api/status — used by the setup screen to verify pairing. */
     static Result check(String baseUrl, String key) {
         try {
-            Http r = request("GET", baseUrl + "/server/api/status", key);
+            Http r = request("GET", baseUrl + "/server/api/status", key, RETRY_READ_TIMEOUT_MS);
             if (r.status == 401) return new Result(Kind.BAD_KEY, "App key rejected");
             if (r.status != 200) return new Result(Kind.ERROR, "Backend error " + r.status);
             JSONObject j = new JSONObject(r.body);
@@ -96,13 +102,18 @@ final class Api {
         }
     }
 
-    private static Http request(String method, String url, String key) throws IOException {
+    // Two attempts must fit in the ~60 s a background broadcast gets (goAsync in TagWidget).
+    private static final int CONNECT_TIMEOUT_MS = 6000;
+    private static final int FIRST_READ_TIMEOUT_MS = 18000;
+    private static final int RETRY_READ_TIMEOUT_MS = 25000;
+
+    private static Http request(String method, String url, String key, int readTimeoutMs) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setRequestMethod(method);
             // Catalyst functions can cold-start, so allow a generous read timeout.
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(20000);
+            c.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            c.setReadTimeout(readTimeoutMs);
             c.setRequestProperty("X-App-Key", key);
             c.setRequestProperty("Accept", "application/json");
             if ("POST".equals(method)) {
