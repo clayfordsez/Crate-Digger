@@ -289,7 +289,7 @@ describe('genre discovery API', () => {
     const r = await call('GET', '/discover/artist-genres?name=Jah%20Shaka&spotifyId=sp1');
     expect(r.body).toEqual({
       artist: { mbid: 'mb1', name: 'Jah Shaka', country: 'GB' },
-      genres: [{ name: 'dub', votes: 3 }, { name: 'uk dub', votes: 0 }],
+      genres: [{ name: 'dub', score: 1, sources: ['musicbrainz'] }, { name: 'uk dub', score: 0, sources: ['spotify'] }],
     });
     expect((await call('GET', '/discover/genre')).status).toBe(400);
   });

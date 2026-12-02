@@ -19,10 +19,10 @@ const fns = [
   { name: 'poller', entry: 'server/catalyst-poller.ts', type: 'job' },
 ];
 
-// Runtime config. Secrets (APP_KEY, SPOTIFY_CLIENT_SECRET, DISCOGS_TOKEN) are injected at
+// Runtime config. Secrets (APP_KEY, SPOTIFY_CLIENT_SECRET, DISCOGS_TOKEN, LASTFM_API_KEY) are injected at
 // deploy time from GitHub Actions secrets and never committed.
 const env = Object.fromEntries(
-  ['APP_KEY', 'SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'DISCOGS_TOKEN', 'PUBLIC_URL', 'NOSQL_TABLE', 'ALLOWED_ORIGINS']
+  ['APP_KEY', 'SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'DISCOGS_TOKEN', 'LASTFM_API_KEY', 'LASTFM_USER', 'PUBLIC_URL', 'NOSQL_TABLE', 'ALLOWED_ORIGINS']
     .filter((k) => process.env[k])
     .map((k) => [k, process.env[k]]),
 );

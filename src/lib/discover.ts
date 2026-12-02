@@ -8,13 +8,15 @@
  *   - Discogs styles (collectors' have counts) → essentials, new releases
  */
 
-export type DiscoverSource = 'musicbrainz' | 'listenbrainz' | 'discogs' | 'wikipedia';
+export type DiscoverSource = 'musicbrainz' | 'listenbrainz' | 'discogs' | 'wikipedia' | 'lastfm' | 'bandcamp';
 
 export const SOURCE_LABEL: Record<DiscoverSource, string> = {
   musicbrainz: 'MusicBrainz',
   listenbrainz: 'ListenBrainz',
   discogs: 'Discogs',
   wikipedia: 'Wikipedia',
+  lastfm: 'Last.fm',
+  bandcamp: 'Bandcamp',
 };
 
 export interface DiscoveredArtist {
@@ -76,8 +78,8 @@ export interface GenrePage {
 export interface ArtistGenres {
   /** The artist as found on MusicBrainz, if found. */
   artist?: { mbid: string; name: string; country?: string; comment?: string };
-  /** Most-tagged first. */
-  genres: { name: string; votes: number }[];
+  /** Strongest first. `sources` says who tagged it ('spotify' = Spotify's own genre list). */
+  genres: { name: string; score: number; sources: (DiscoverSource | 'spotify')[] }[];
 }
 
 /** Lowercase, trimmed, single-spaced: the key used for genres everywhere. */

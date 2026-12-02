@@ -11,6 +11,8 @@ You'll collect these values along the way:
 | `APP_KEY` | GitHub secret, and typed once into the app | **yes** |
 | `SPOTIFY_CLIENT_SECRET` | GitHub secret | **yes** |
 | `DISCOGS_TOKEN` (optional) | GitHub secret | **yes** |
+| `LASTFM_API_KEY` (optional) | GitHub secret | **yes** |
+| `LASTFM_USER` (optional) | GitHub variable | no |
 | `CATALYST_PROJECT_ID`, `CATALYST_ORG_ID`, `CATALYST_DC` | GitHub variables | no |
 | `SPOTIFY_CLIENT_ID`, `PUBLIC_URL`, `NOSQL_TABLE` | GitHub variables | no |
 
@@ -112,12 +114,18 @@ In the GitHub repo, go to **Settings → Secrets and variables → Actions**.
   buy. Sign in at discogs.com (a free account is fine), open **Settings → Developers**, click
   **Generate new token**, and paste it here. Without it, genre pages still work using Wikipedia,
   MusicBrainz and ListenBrainz.
+- `LASTFM_API_KEY` (optional, recommended): Last.fm knows far more artists than the free
+  sources, so newer and smaller bands get genres and kindred spirits. Create one at
+  last.fm/api/account/create (application name `Crate Digger`; leave the callback URL and
+  homepage blank) and paste the **API key**. The shared secret isn't needed.
 
 **Variables** tab:
 - `CATALYST_PROJECT_ID`, `CATALYST_ORG_ID`, `CATALYST_DC`: from step 1.
 - `SPOTIFY_CLIENT_ID`: from step 4.
 - `PUBLIC_URL`: from step 1.
 - `NOSQL_TABLE`: `cratedigger`. Optional; this is the default.
+- `LASTFM_USER` (optional): your Last.fm username. To have Last.fm count your plays, open
+  last.fm → Settings → Applications and connect **Spotify Scrobbling**.
 
 ## 6. Deploy
 

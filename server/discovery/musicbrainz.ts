@@ -38,6 +38,7 @@ const SKIP_SECONDARY = new Set(['Compilation', 'DJ-mix', 'Mixtape/Street', 'Live
 
 export const spotifyIdFromUrl = (u: string) => /open\.spotify\.com\/artist\/([A-Za-z0-9]+)/.exec(u)?.[1];
 export const discogsIdFromUrl = (u: string) => /discogs\.com\/artist\/(\d+)/.exec(u)?.[1];
+export const bandcampFromUrl = (u: string) => (/^https?:\/\/[a-z0-9-]+\.bandcamp\.com\/?$/i.test(u) ? u : undefined);
 
 /** Lucene-escape a phrase for MusicBrainz search. */
 const phrase = (s: string) => `"${s.replace(/["\\]/g, ' ').trim()}"`;
@@ -68,13 +69,14 @@ export class MusicBrainz {
     return artist ? this.artist(artist.id) : null;
   }
 
-  async artist(mbid: string): Promise<MbArtist & { spotifyId?: string; discogsId?: string }> {
+  async artist(mbid: string): Promise<MbArtist & { spotifyId?: string; discogsId?: string; bandcampUrl?: string }> {
     const a = await this.get<MbArtist & { relations?: MbRelation[] }>(`artist/${mbid}?inc=tags+url-rels`);
     const urls = (a.relations ?? []).map((r) => r.url?.resource ?? '');
     return {
       ...a,
       spotifyId: urls.map(spotifyIdFromUrl).find(Boolean),
       discogsId: urls.map(discogsIdFromUrl).find(Boolean),
+      bandcampUrl: urls.map(bandcampFromUrl).find(Boolean),
     };
   }
 

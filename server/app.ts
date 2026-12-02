@@ -37,6 +37,10 @@ export interface Env {
   ALLOWED_ORIGINS?: string;
   /** Discogs personal access token (optional): adds collectors' data to genre pages. */
   DISCOGS_TOKEN?: string;
+  /** Last.fm API key (optional): tags and similar artists for genre pages. */
+  LASTFM_API_KEY?: string;
+  /** Your Last.fm username (optional): for play counts. */
+  LASTFM_USER?: string;
 }
 
 export interface AppContext {
@@ -412,7 +416,26 @@ async function route(req: ApiRequest, ctx: AppContext): Promise<ApiResponse> {
 
   // ---------- genre discovery ----------
   if (method === 'GET' && seg[0] === 'discover') {
-    const src = ctx.discovery ?? makeSources({ fetch: (u, i) => deps.fetch(u, i), sleep: deps.sleep, now: deps.now }, { discogsToken: env.DISCOGS_TOKEN });
+    const src =
+      ctx.discovery ??
+      makeSources(
+        { fetch: (u, i) => deps.fetch(u, i), sleep: deps.sleep, now: deps.now },
+        { discogsToken: env.DISCOGS_TOKEN, lastfmKey: env.LASTFM_API_KEY },
+      );
+    if (seg[1] === 'lastfm-user') {
+      // Is Last.fm set up, and is it receiving your plays? (No key material is returned.)
+      if (!src.lastfm) return json(200, { configured: false });
+      if (!env.LASTFM_USER) return json(200, { configured: true, user: null });
+      const u = await src.lastfm.user(env.LASTFM_USER).catch((e: Error) => ({ error: e.message }));
+      if (!u || 'error' in u) return json(200, { configured: true, user: env.LASTFM_USER, found: false, error: u?.error });
+      return json(200, {
+        configured: true,
+        user: u.name,
+        found: true,
+        playcount: Number(u.playcount) || 0,
+        registered: u.registered?.unixtime ? new Date(Number(u.registered.unixtime) * 1000).toISOString() : undefined,
+      });
+    }
     if (seg[1] === 'artist-genres') {
       const name = req.query.get('name')?.trim();
       if (!name) throw new HttpError(400, 'name is required');

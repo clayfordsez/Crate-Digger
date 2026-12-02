@@ -16,6 +16,7 @@ import {
   spotifySearchUrl,
   type DiscoveredArtist,
   type DiscoveredRelease,
+  type DiscoverSource,
   type GenrePage,
 } from '../lib/discover';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -134,7 +135,7 @@ export function Genre() {
         <>
           <Lineage page={page} from={{ mbid: fromMbid, name: fromName }} />
 
-          <Section title="The essentials" hint="Artists who define the genre: tagged by listeners on MusicBrainz, weighted by ListenBrainz listeners and Discogs collectors.">
+          <Section title="The essentials" hint="Artists who define the genre: tagged by listeners on MusicBrainz and Last.fm, weighted by ListenBrainz listeners and Discogs collectors.">
             {page.essentials.length ? (
               <ArtistList artists={page.essentials} via={via('essentials')} saved={savedByName} />
             ) : (
@@ -144,14 +145,14 @@ export function Genre() {
 
           <Section
             title="Kindred spirits"
-            hint={page.kindredOf ? `Artists that people who listen to ${page.kindredOf} also play (ListenBrainz).` : undefined}
+            hint={page.kindredOf ? `Artists that people who listen to ${page.kindredOf} also play (Last.fm and ListenBrainz).` : undefined}
           >
             {page.kindred.length ? (
               <ArtistList artists={page.kindred} via={via('kindred spirits')} saved={savedByName} />
             ) : (
               <p className="meta">
                 {fromName
-                  ? `There isn't enough listening data about ${fromName} yet. Try one of the essentials: open them in your crate and dig from there.`
+                  ? `There isn't enough listening data about ${fromName} yet. Try one of the essentials: save them, open them in your crate and dig from there.`
                   : 'Start from an artist (their page → Dig into their genres) to see who sounds like them.'}
               </p>
             )}
@@ -166,7 +167,7 @@ export function Genre() {
           </Section>
 
           <p className="meta" style={{ marginTop: 24 }}>
-            Built {new Date(page.fetchedAt).toLocaleDateString()} from Wikipedia, MusicBrainz, ListenBrainz{page.unavailable.includes('discogs') ? '' : ' and Discogs'}.
+            Built {new Date(page.fetchedAt).toLocaleDateString()} from {builtFrom(page)}.
           </p>
         </>
       ) : null}
@@ -337,4 +338,12 @@ function ReleaseList({ releases, via, saved }: { releases: DiscoveredRelease[]; 
       })}
     </ul>
   );
+}
+
+function builtFrom(page: GenrePage) {
+  const used = new Set<DiscoverSource>(['wikipedia', 'musicbrainz']);
+  for (const a of [...page.essentials, ...page.kindred, ...page.newReleases]) a.sources.forEach((x) => used.add(x));
+  page.unavailable.forEach((x) => used.delete(x));
+  const names = [...used].map((x) => SOURCE_LABEL[x]);
+  return names.join(', ').replace(/, ([^,]*)$/, ' and $1');
 }

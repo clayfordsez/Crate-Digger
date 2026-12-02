@@ -2,9 +2,11 @@ import type { ArtistGenres, DiscoveredArtist, DiscoveredRelease, DiscoverSource,
 import { artistKey, normalizeGenre } from '../../src/lib/discover';
 import { GENRE_NAMES } from '../../src/lib/genre-names';
 import type { Repo } from '../repo';
+import { Bandcamp } from './bandcamp';
 import { Discogs, splitTitle, type DiscogsResult } from './discogs';
 import type { SourceDeps } from './fetch';
-import { ListenBrainz } from './listenbrainz';
+import { LastFm, type LfmArtist } from './lastfm';
+import { ListenBrainz, type LbSimilar } from './listenbrainz';
 import { MusicBrainz, onGenre, type MbArtist, type MbReleaseGroup } from './musicbrainz';
 import { Wikipedia } from './wikipedia';
 
@@ -18,6 +20,7 @@ const MAX_RELEASES = 30;
 
 export interface DiscoveryOptions {
   discogsToken?: string;
+  lastfmKey?: string;
 }
 
 export interface Sources {
@@ -25,6 +28,8 @@ export interface Sources {
   wiki: Wikipedia;
   lb: ListenBrainz;
   discogs: Discogs | null;
+  lastfm: LastFm | null;
+  bandcamp: Bandcamp | null;
 }
 
 export function makeSources(deps: SourceDeps, opts: DiscoveryOptions): Sources {
@@ -33,7 +38,18 @@ export function makeSources(deps: SourceDeps, opts: DiscoveryOptions): Sources {
     wiki: new Wikipedia(deps),
     lb: new ListenBrainz(deps),
     discogs: opts.discogsToken ? new Discogs(deps, opts.discogsToken) : null,
+    lastfm: opts.lastfmKey ? new LastFm(deps, opts.lastfmKey) : null,
+    bandcamp: new Bandcamp(deps),
   };
+}
+
+/** A free-text tag as a known genre name ("Hip-Hop" → "hip hop"), or null. */
+export function asGenre(tag: string): string | null {
+  const n = normalizeGenre(tag);
+  for (const v of [n, n.replace(/-/g, ' '), n.replace(/ /g, '-'), n.replace(/ & /g, ' and '), n.replace(/ and /g, ' & ')]) {
+    if (GENRE_SET.has(v)) return v;
+  }
+  return null;
 }
 
 const fresh = (fetchedAt: string | undefined, ttl: number, now: number) => !!fetchedAt && now - Date.parse(fetchedAt) < ttl;
@@ -46,28 +62,59 @@ export async function artistGenres(
   input: { spotifyId?: string; name: string; knownGenres?: string[] },
   now: number,
 ): Promise<ArtistGenres> {
-  const key = `artist:${input.spotifyId ?? artistKey(input.name)}`;
+  const key = `artist2:${input.spotifyId ?? artistKey(input.name)}`;
   const cached = await repo.getCache<ArtistGenres & { fetchedAt: string }>(key);
   if (cached && fresh(cached.fetchedAt, ARTIST_TTL, now)) return withKnown(cached, input.knownGenres);
 
-  let mb: MbArtist | null = null;
-  if (input.spotifyId) mb = await src.mb.artistBySpotifyId(input.spotifyId).catch(() => null);
-  if (!mb) mb = await src.mb.artistByName(input.name).catch(() => null);
+  const findMb = async () => {
+    let a: (MbArtist & { bandcampUrl?: string }) | null = null;
+    if (input.spotifyId) a = await src.mb.artistBySpotifyId(input.spotifyId).catch(() => null);
+    if (!a) a = await src.mb.artistByName(input.name).catch(() => null);
+    return a;
+  };
+  const [mb, lfmTags] = await Promise.all([
+    findMb(),
+    src.lastfm ? src.lastfm.artistTags({ name: input.name }).catch(() => []) : Promise.resolve([]),
+  ]);
+
+  const scores = new Map<string, { score: number; sources: Set<DiscoverSource> }>();
+  const add = (genre: string | null, score: number, from: DiscoverSource) => {
+    if (!genre || score <= 0) return;
+    const cur = scores.get(genre) ?? { score: 0, sources: new Set<DiscoverSource>() };
+    cur.score += score;
+    cur.sources.add(from);
+    scores.set(genre, cur);
+  };
+  const mbTags = mb?.tags ?? [];
+  const mbTop = Math.max(1, ...mbTags.map((t) => t.count));
+  for (const t of mbTags) add(asGenre(t.name), t.count / mbTop, 'musicbrainz');
+  // Last.fm weights are 0..100 relative to the artist's top tag; the tail is mostly noise.
+  for (const t of lfmTags) if (t.count >= 10) add(asGenre(t.name), t.count / 100, 'lastfm');
+
+  // Brand-new bands: fall back to the tags they put on their own Bandcamp releases.
+  if (scores.size < 2 && src.bandcamp && mb) {
+    const url = mb.bandcampUrl ?? (await src.mb.artist(mb.id).catch(() => null))?.bandcampUrl;
+    const tags = url ? await src.bandcamp.tags(url).catch(() => [] as string[]) : [];
+    tags.forEach((t, i) => add(asGenre(t), 0.5 - i * 0.02, 'bandcamp'));
+  }
+
   const result: ArtistGenres = {
     artist: mb ? { mbid: mb.id, name: mb.name, country: mb.country, comment: mb.disambiguation || undefined } : undefined,
-    genres: (mb?.tags ?? [])
-      .map((t) => ({ name: normalizeGenre(t.name), votes: t.count }))
-      .filter((t) => GENRE_SET.has(t.name) && t.votes > 0)
-      .sort((a, b) => b.votes - a.votes),
+    genres: [...scores]
+      .map(([name, v]) => ({ name, score: Math.round(v.score * 100) / 100, sources: [...v.sources] }))
+      .sort((a, b) => b.score - a.score),
   };
   await repo.putCache(key, { ...result, fetchedAt: new Date(now).toISOString() });
   return withKnown(result, input.knownGenres);
 }
 
-/** Add genres Spotify gave us that MusicBrainz lacks (no votes: listed last). */
+/** Add genres Spotify gave us that nobody else has (listed last). */
 function withKnown(r: ArtistGenres, known: string[] = []): ArtistGenres {
   const have = new Set(r.genres.map((g) => g.name));
-  const extra = known.map(normalizeGenre).filter((g) => g && !have.has(g)).map((name) => ({ name, votes: 0 }));
+  const extra = known
+    .map(normalizeGenre)
+    .filter((g) => g && !have.has(g))
+    .map((name) => ({ name, score: 0, sources: ['spotify' as const] }));
   return { ...r, genres: [...r.genres, ...extra] };
 }
 
@@ -105,7 +152,7 @@ export async function genrePage(
   const started = Date.now();
   const genre = normalizeGenre(q.genre);
   const country = q.country?.toUpperCase() || undefined;
-  const key = `genre:${genre}|${country ?? ''}|${q.fromMbid ?? ''}`;
+  const key = `genre2:${genre}|${country ?? ''}|${q.fromMbid ?? ''}|${q.fromName ? artistKey(q.fromName) : ''}`;
   if (!q.refresh) {
     const cached = await repo.getCache<GenrePage>(key);
     if (cached && fresh(cached.fetchedAt, PAGE_TTL, now)) return cached;
@@ -123,7 +170,8 @@ export async function genrePage(
   const year = new Date(now).getUTCFullYear();
 
   // MusicBrainz calls are serialized by its gate; the others run alongside.
-  const [lineage, mbArtists, mbReleases, similar, dcEssentials, dcNew] = await Promise.all([
+  const lfm = src.lastfm;
+  const [lineage, mbArtists, mbReleases, similar, dcEssentials, dcNew, lfmSimilar, lfmTop] = await Promise.all([
     soft('wikipedia', src.wiki.lineage(genre), null),
     soft('musicbrainz', src.mb.artistsByTag(genre, { country }), [] as MbArtist[]),
     soft('musicbrainz', src.mb.newReleaseGroups(genre, since), [] as MbReleaseGroup[]),
@@ -136,6 +184,8 @@ export async function genrePage(
           [] as DiscogsResult[],
         )
       : Promise.resolve([]),
+    lfm && q.fromName ? soft('lastfm', lfm.similar({ name: q.fromName }), [] as LfmArtist[]) : Promise.resolve([] as LfmArtist[]),
+    lfm ? soft('lastfm', lfm.tagTopArtists(genre), [] as LfmArtist[]) : Promise.resolve([] as LfmArtist[]),
   ]);
 
   const tagged = mbArtists.filter((a) => tagStrength(a, genre) > 0);
@@ -153,18 +203,9 @@ export async function genrePage(
     country,
     countries: topCountries(tagged),
     lineage,
-    essentials: rankEssentials(genre, tagged, listeners, dcEssentials),
-    kindred: similar
-      .filter((s) => s.artist_mbid !== q.fromMbid)
-      .slice(0, MAX_KINDRED)
-      .map((s) => ({
-        name: s.name,
-        mbid: s.artist_mbid,
-        comment: s.comment || undefined,
-        reason: q.fromName ? `People who listen to ${q.fromName} also play them` : undefined,
-        sources: ['listenbrainz'] as DiscoverSource[],
-      })),
-    kindredOf: q.fromMbid ? q.fromName : undefined,
+    essentials: rankEssentials(genre, tagged, listeners, dcEssentials, country ? [] : lfmTop, country ? lfmTop : []),
+    kindred: mergeKindred(lfmSimilar, similar, q),
+    kindredOf: q.fromName,
     newReleases: mergeReleases(mbReleases.filter((g) => onGenre(g.tags, genre)), dcNew),
     unavailable: [...unavailable],
     fetchedAt: new Date(now).toISOString(),
@@ -184,6 +225,31 @@ export function tagStrength(a: MbArtist, genre: string) {
   return (own / top) * (rank < 3 ? 1 : 0.4);
 }
 
+/** Similar artists: Last.fm first (far more listening data), then ListenBrainz's extras. */
+export function mergeKindred(lfm: LfmArtist[], lb: LbSimilar[], from: { fromMbid?: string; fromName?: string }): DiscoveredArtist[] {
+  const self = from.fromName ? artistKey(from.fromName) : '';
+  const out = new Map<string, DiscoveredArtist>();
+  const reason = from.fromName ? `People who listen to ${from.fromName} also play them` : undefined;
+  for (const a of lfm) {
+    const k = artistKey(a.name);
+    if (k === self || out.has(k)) continue;
+    out.set(k, { name: a.name, mbid: a.mbid || undefined, reason, sources: ['lastfm'] });
+  }
+  for (const a of lb) {
+    const k = artistKey(a.name);
+    if (k === self || a.artist_mbid === from.fromMbid) continue;
+    const cur = out.get(k);
+    if (cur) {
+      cur.mbid ??= a.artist_mbid;
+      cur.comment ??= a.comment || undefined;
+      cur.sources.push('listenbrainz');
+    } else {
+      out.set(k, { name: a.name, mbid: a.artist_mbid, comment: a.comment || undefined, reason, sources: ['listenbrainz'] });
+    }
+  }
+  return [...out.values()].slice(0, MAX_KINDRED);
+}
+
 /**
  * Essentials = how much an artist *belongs* to the genre × how much they matter.
  * - Belonging comes from MusicBrainz tag votes (and how central the tag is for them). Artists
@@ -197,7 +263,16 @@ export function rankEssentials(
   mb: MbArtist[],
   listeners: Map<string, number>,
   discogs: DiscogsResult[],
+  /** Last.fm's top artists for the tag: boost the tagged artists among them and add the rest. */
+  lfmTop: LfmArtist[] = [],
+  /** Same, but only used to boost (e.g. when filtering by country, which Last.fm can't). */
+  lfmBoostOnly: LfmArtist[] = [],
 ): DiscoveredArtist[] {
+  const lfmRank = new Map<string, number>();
+  [...lfmTop, ...lfmBoostOnly].forEach((a, i) => {
+    const k = artistKey(a.name);
+    if (!lfmRank.has(k)) lfmRank.set(k, i);
+  });
   const owned = new Map<string, { name: string; have: number; titles: Set<string> }>();
   for (const r of discogs) {
     const { artist, title } = splitTitle(r.title);
@@ -221,7 +296,10 @@ export function rankEssentials(
     const users = listeners.get(a.id) ?? 0;
     const dc = owned.get(k);
     owned.delete(k);
-    const belong = strength * (1 + Math.log2(Math.max(1, votes))) * records(dc?.titles.size ?? 0);
+    const lfmAt = lfmRank.get(k);
+    lfmRank.delete(k);
+    const lfmBoost = lfmAt === undefined ? 1 : 1.25;
+    const belong = strength * (1 + Math.log2(Math.max(1, votes))) * records(dc?.titles.size ?? 0) * lfmBoost;
     const matter = Math.log10(10 + users) + 0.5 * Math.log10(1 + (dc?.have ?? 0));
     out.push({
       name: a.name,
@@ -237,7 +315,31 @@ export function rankEssentials(
       ]
         .filter(Boolean)
         .join(' · '),
-      sources: ['musicbrainz', ...(users ? (['listenbrainz'] as const) : []), ...(dc ? (['discogs'] as const) : [])],
+      sources: [
+        'musicbrainz',
+        ...(users ? (['listenbrainz'] as const) : []),
+        ...(dc ? (['discogs'] as const) : []),
+        ...(lfmAt !== undefined ? (['lastfm'] as const) : []),
+      ],
+      score: belong * matter,
+    });
+  }
+
+  // Top-tagged on Last.fm but untagged on MusicBrainz: they belong, we just know less.
+  const lfmOnly = new Set(lfmTop.map((a) => artistKey(a.name)));
+  for (const [k, at] of lfmRank) {
+    if (!lfmOnly.has(k)) continue;
+    const a = lfmTop.find((x) => artistKey(x.name) === k)!;
+    const dc = owned.get(k);
+    owned.delete(k);
+    const belong = 1.2 * (1 - at / (lfmTop.length + 20));
+    const matter = 3.5 + 0.5 * Math.log10(1 + (dc?.have ?? 0));
+    out.push({
+      name: a.name,
+      mbid: a.mbid || undefined,
+      collectors: dc?.have || undefined,
+      reason: [`#${at + 1} for ${genre} on Last.fm`, dc?.have ? collectorsNote(dc.have) : null].filter(Boolean).join(' · '),
+      sources: ['lastfm', ...(dc ? (['discogs'] as const) : [])],
       score: belong * matter,
     });
   }

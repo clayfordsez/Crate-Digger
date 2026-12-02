@@ -166,9 +166,9 @@ describe('genrePage', () => {
     expect(p.kindred[0].reason).toContain('Cheshire Cat');
     expect(p.newReleases.map((r) => r.title)).toEqual(['Dub Forms']);
     expect(p.unavailable).toEqual([]);
-    await genrePage(src, repo, { genre: 'dub', fromMbid: 'self' }, NOW + 60_000);
+    await genrePage(src, repo, { genre: 'dub', fromMbid: 'self', fromName: 'Cheshire Cat' }, NOW + 60_000);
     expect(calls.tag).toBe(1);
-    await genrePage(src, repo, { genre: 'dub', fromMbid: 'self', refresh: true }, NOW + 60_000);
+    await genrePage(src, repo, { genre: 'dub', fromMbid: 'self', fromName: 'Cheshire Cat', refresh: true }, NOW + 60_000);
     expect(calls.tag).toBe(2);
   });
 

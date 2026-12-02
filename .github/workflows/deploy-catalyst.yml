@@ -5,9 +5,11 @@
 #   APP_KEY                your personal app key (32+ random characters)
 #   SPOTIFY_CLIENT_SECRET  from the Spotify developer dashboard
 #   DISCOGS_TOKEN          optional: a Discogs personal access token (adds collector data to genre pages)
+#   LASTFM_API_KEY         optional: a Last.fm API key (genre tags and similar artists for newer bands)
 # Repository VARIABLES (… → Variables):
 #   CATALYST_PROJECT_ID, CATALYST_ORG_ID, CATALYST_DC (us|eu|in|au|…)
 #   SPOTIFY_CLIENT_ID, PUBLIC_URL (your project's https://… domain), NOSQL_TABLE (default: cratedigger)
+#   LASTFM_USER (optional): your Last.fm username
 name: Deploy to Catalyst
 on:
   push:
@@ -47,6 +49,8 @@ jobs:
           APP_KEY: ${{ secrets.APP_KEY }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_USER: ${{ vars.LASTFM_USER }}
           SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
           NOSQL_TABLE: ${{ vars.NOSQL_TABLE || 'cratedigger' }}
@@ -106,4 +110,14 @@ jobs:
             jq -r '.essentials[:15][] | "  - \(.name) (\(.reason // ""))"' genre.json
           else
             head -c 500 genre.json; echo; echo "::warning::Genre page check failed (HTTP $g)"
+          fi
+          # Last.fm: is the key working, and is it receiving plays?
+          curl -sS --max-time 30 -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/discover/lastfm-user" || true; echo
+          # A brand-new band: genres, then kindred spirits from its top genre.
+          curl -sS --max-time 60 -o mft.json -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/discover/artist-genres?name=My%20First%20Time&spotifyId=2YCAJa2kGotOZAe5lWC4D0" || true
+          jq -c '{artist: .artist.name, genres: [.genres[] | "\(.name) (\(.sources|join("+")))"]}' mft.json || head -c 500 mft.json
+          top=$(jq -r '.genres[0].name // empty' mft.json 2>/dev/null || true)
+          if [ -n "$top" ]; then
+            curl -sS --max-time 60 -o mftg.json -H "X-App-Key: $APP_KEY" -G "${{ vars.PUBLIC_URL }}/server/api/discover/genre" --data-urlencode "name=$top" --data-urlencode "fromName=My First Time" || true
+            jq -r '"\(.genre): essentials \(.essentials|length), kindred \(.kindred|length), new \(.newReleases|length), unavailable: \(.unavailable|join(","))", "kindred: \([.kindred[:12][] | "\(.name) [\(.sources|join("+"))]"] | join(", "))", "essentials: \([.essentials[:12][] | .name] | join(", "))"' mftg.json || head -c 500 mftg.json
           fi
