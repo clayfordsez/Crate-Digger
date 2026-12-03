@@ -127,6 +127,10 @@ jobs:
             curl -sS --max-time 60 -o mftg.json -H "X-App-Key: $APP_KEY" -G "${{ vars.PUBLIC_URL }}/server/api/discover/genre" --data-urlencode "name=$top" --data-urlencode "fromName=My First Time" || true
             jq -r '"\(.genre): essentials \(.essentials|length), kindred \(.kindred|length), new \(.newReleases|length), unavailable: \(.unavailable|join(","))", "kindred: \([.kindred[:12][] | "\(.name) [\(.sources|join("+"))]"] | join(", "))", "essentials: \([.essentials[:12][] | .name] | join(", "))", "listen next albums: \([.listenNext.albums[:5][]? | "\(.artist) – \(.title)"] | join("; "))", "listen next songs: \([.listenNext.tracks[:5][]? | "\(.artist) – \(.title)"] | join("; "))"' mftg.json || head -c 500 mftg.json
           fi
+          # What the Recent tab calls
+          curl -sS --max-time 60 -o sync.json -w "sync: HTTP %{http_code} " -X POST -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/sync" || true; head -c 400 sync.json; echo
+          curl -sS --max-time 60 -o plays.json -w "plays: HTTP %{http_code} " -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/plays?limit=200" || true; jq -c '{plays: (.plays|length), newest: .plays[0].playedAt, total, error}' plays.json 2>/dev/null || head -c 400 plays.json; echo
+          curl -sS --max-time 30 -o np.json -w "now playing: HTTP %{http_code} " -H "X-App-Key: $APP_KEY" "${{ vars.PUBLIC_URL }}/server/api/now-playing" || true; head -c 300 np.json; echo
           # Crate Digger Lite (the shareable version)
           curl -fsS -o /dev/null -w "lite app: HTTP %{http_code}\n" "${{ vars.PUBLIC_URL }}/app/lite/index.html" || echo "lite app: not served"
           curl -sS --max-time 30 "${{ vars.PUBLIC_URL }}/server/api/lite/config" || true; echo

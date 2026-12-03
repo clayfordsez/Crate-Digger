@@ -366,3 +366,13 @@ describe('Crate Digger Lite (friends, by invite)', () => {
     expect(stored).not.toContain('2026-11-29T10:00:00Z');
   });
 });
+
+describe('error messages', () => {
+  it('describes plain-object errors instead of saying "Unexpected error"', async () => {
+    const { describeError } = await import('./app');
+    expect(describeError(new Error('boom'))).toBe('boom');
+    expect(describeError({ message: 'Table not found', code: 'INVALID_ID' })).toBe('Table not found (INVALID_ID)');
+    expect(describeError({ status: 'failure', data: { error_code: 'X' } })).toContain('error_code');
+    expect(describeError(undefined)).toBe('Unexpected error');
+  });
+});

@@ -205,8 +205,25 @@ export async function handle(req: ApiRequest, ctx: AppContext): Promise<ApiRespo
     const extra: Record<string, string> = e instanceof RateLimitError ? { 'Retry-After': String(e.retryAfterSec) } : {};
     const code = e instanceof AuthRequiredError ? 'spotify_auth_required' : e instanceof RateLimitError ? 'rate_limited' : undefined;
     if (status >= 500) console.error('[crate-digger]', e);
-    return json(status, { error: e instanceof Error ? e.message : 'Unexpected error', code }, { ...corsHeaders, ...extra });
+    return json(status, { error: describeError(e), code }, { ...corsHeaders, ...extra });
   }
+}
+
+/** A readable message for anything thrown, including the Catalyst SDK's plain-object errors. */
+export function describeError(e: unknown): string {
+  if (e instanceof Error) return e.message || e.name;
+  if (typeof e === 'string') return e;
+  if (e && typeof e === 'object') {
+    const o = e as { message?: unknown; code?: unknown; status?: unknown };
+    if (typeof o.message === 'string' && o.message) return `${o.message}${o.code ? ` (${String(o.code)})` : ''}`;
+    try {
+      const s = JSON.stringify(e);
+      if (s && s !== '{}') return `Unexpected error: ${s.slice(0, 300)}`;
+    } catch {
+      /* fall through */
+    }
+  }
+  return 'Unexpected error';
 }
 
 async function route(req: ApiRequest, ctx: AppContext): Promise<ApiResponse> {
