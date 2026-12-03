@@ -13,7 +13,14 @@ function readRows(res: ReadResponse) {
 }
 type Condition = Parameters<Table['queryTable']>[0]['key_condition'];
 
-const { NoSQLOperator, NoSQLConditionGroupOperator } = NoSQLEnum;
+const { NoSQLOperator, NoSQLConditionGroupOperator, NoSQLUpdateOperationType } = NoSQLEnum;
+
+/** Catalyst's answer when inserting a key that's already there. */
+const ALREADY_EXISTS = /exist|duplicate|already|conflict|unique/i;
+const errorText = (e: unknown) => {
+  const o = e as { message?: unknown; code?: unknown } | null;
+  return `${String(o?.message ?? '')} ${String(o?.code ?? '')} ${typeof e === 'string' ? e : ''}`;
+};
 
 /**
  * Catalyst NoSQL implementation of {@link Kv}.
@@ -21,8 +28,8 @@ const { NoSQLOperator, NoSQLConditionGroupOperator } = NoSQLEnum;
  * Expects one table with partition key `pk` (String) and sort key `sk` (String).
  * Values are stored as a JSON string attribute `json`, so no other schema is needed.
  *
- * Writes use delete-then-insert so they behave as an upsert regardless of whether
- * Catalyst's insert rejects or overwrites existing keys. That's fine for a single user.
+ * Writes insert, and update in place when the key already exists. They never delete:
+ * Catalyst's free tier allows far fewer deletes than writes (delete-then-insert used it up).
  * `GET /server/api/health/deep` exercises every method against the real table.
  */
 export class NoSqlKv implements Kv {
@@ -43,9 +50,17 @@ export class NoSqlKv implements Kv {
   }
 
   async put(pk: string, sk: string, json: string) {
-    await this.delete(pk, sk);
-    await this.table.insertItems({
-      item: new NoSQLItem().addString('pk', pk).addString('sk', sk).addString('json', json),
+    try {
+      await this.table.insertItems({
+        item: new NoSQLItem().addString('pk', pk).addString('sk', sk).addString('json', json),
+      });
+      return;
+    } catch (e) {
+      if (!ALREADY_EXISTS.test(errorText(e))) throw e;
+    }
+    await this.table.updateItems({
+      keys: this.keys(pk, sk),
+      update_attributes: [{ operation_type: NoSQLUpdateOperationType.PUT, attribute_path: ['json'], update_value: NoSQLMarshall.makeString(json) }],
     });
   }
 
@@ -54,7 +69,7 @@ export class NoSqlKv implements Kv {
       await this.table.deleteItems({ keys: this.keys(pk, sk) });
     } catch (e) {
       // Deleting a missing item is not an error for us.
-      if (!/not.?found|does not exist|no.?item/i.test(String((e as Error)?.message))) throw e;
+      if (!/not.?found|does not exist|no.?item/i.test(errorText(e))) throw e;
     }
   }
 
