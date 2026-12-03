@@ -342,7 +342,7 @@ async function route(req: ApiRequest, ctx: AppContext): Promise<ApiResponse> {
         const r = await fn();
         checks[name] = r === false ? 'FAILED' : 'ok';
       } catch (e) {
-        checks[name] = `ERROR: ${e instanceof Error ? e.message : String(e)}`;
+        checks[name] = `ERROR: ${describeError(e)}`;
       }
     };
     await step('put', () => ctx.kv.put('selftest', `${key}-a`, '{"v":1}'));
